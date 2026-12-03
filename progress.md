@@ -24,9 +24,9 @@ Mid-sem scope = Increments 1–4 below, at minimum. Everything past that is
 | 5 | Dashboard | In Progress | Aggregation endpoint (`GET /api/dashboard`) and the full dashboard UI (summary cards, category chart, recent list, skeleton loading) are done; unit + component tests pass and the endpoint was manually verified against 540 seeded rows, but the DB-backed HTTP suite is unrun — blocked on `TEST_DATABASE_URL` |
 | 6 | Subscriptions | In Progress | Backend service, CRUD routes/controller/validator and the pure rollup/renewal maths are done at `/api/subscriptions`, with unit + client tests passing. `SubscriptionsPage`/`SubscriptionCard`/`SubscriptionForm` are built. The DB-backed HTTP suite is written but unrun — blocked on `TEST_DATABASE_URL` |
 | 7 | Rule Engine | Done | Pure `ruleEngineService.evaluate`, FinancialRule CRUD under `/api/rule-engine/rules`, priority/reorder management, automatic categorization in transaction creation, and the ordered Rules page with drag/keyboard reorder, active toggle, edit/delete and the create/edit modal all in place; server and client suites pass |
-| 8 | Forecasting | Not Started | |
+| 8 | Forecasting | In Progress | `forecastService.forecastNextPeriod` (SMA) and `ForecastChart` are done with unit/helper tests; the report endpoint is wired at `GET /api/reports/forecast`. No Reports page yet, and the HTTP integration suite is unrun |
 | 9 | Anomaly Flagging | Not Started | |
-| 10 | Reports | Not Started | |
+| 10 | Reports | In Progress | Category spend forecast report endpoint (`GET /api/reports/forecast`) is built; the other report types and the Reports page are still open |
 | 11 | AI Enhancements (categorization, summary, anomaly text) | Not Started | |
 | 12 | Hardening & Testing | Not Started | |
 | 13 | Deployment & Demo Prep | Not Started | |
@@ -311,9 +311,32 @@ Status values: `Not Started`, `In Progress`, `Done`, `Blocked` (note why).
 
 ### Forecasting
 
-- [ ] `forecastService` (moving average / regression)
-- [ ] Frontend chart
-- [ ] Tests: known-series unit test
+- [x] `forecastService` — pure `forecastNextPeriod(categoryHistory)`, a simple
+      moving average over the trailing 3 months. Chosen over linear regression
+      because category spend is short, noisy and often zero; a fitted line can
+      extrapolate a spike into a negative or absurd value, while SMA needs no
+      trend assumption and no minimum history. Fewer points than the window
+      average the available history rather than padding with zeros; the result
+      is rounded to the nearest paise. Zero-spend months stay in the series
+- [x] Frontend chart — `ForecastChart` plots historical months as solid bars in
+      the category's established colour, and the next period as a lighter,
+      desaturated bar with a dashed outline plus a small "Projected" label; the
+      tooltip names the projected point explicitly
+- [x] Report endpoint — `GET /api/reports/forecast?categoryId=...&months=N`
+      returns `{ category, period, history, forecast }`; `reportService` fetches
+      a contiguous monthly window (default 6 months, max 24), keeps missing
+      months as zero, and delegates the prediction to the pure service
+- [x] Tests: `tests/unit/forecastService.test.js` covers hand-calculated
+      windows, including explicit trending-up and flat series, short histories,
+      rounding, zero months and object-shaped history;
+      `tests/unit/reportService.test.js` covers bucketing/query shape and the
+      client helper suite covers the projected marker and softened colour
+- [x] Browser-checked at 900px and 390px in light and dark mode: history bars
+      are solid amber (`#F59E0B`), the forecast bar is `#FBDAA2` with a 6/4
+      dashed amber outline, the "Projected" label sits inside the chart with
+      no text or bar overlap, and x-axis labels switch to month-only so they do
+      not collide on phones. Label contrast is 7.58:1 light / 5.71:1 dark
+      against the card surface
 
 ### Anomaly Flagging
 
@@ -323,8 +346,12 @@ Status values: `Not Started`, `In Progress`, `Done`, `Blocked` (note why).
 
 ### Reports
 
-- [ ] `reportService` (each report type)
-- [ ] Frontend report pages
+- [x] Category spend forecast report — `reportService.getCategoryForecast`,
+      `GET /api/reports/forecast`, and the client `ForecastChart`
+- [ ] `reportService` (remaining report types: monthly income/expense,
+      category-wise spending, income vs. expenditure, savings rate, budget
+      utilization, yearly comparison)
+- [ ] Frontend Reports page — only the forecast chart component exists so far
 
 ### AI Enhancements
 
@@ -354,6 +381,15 @@ Status values: `Not Started`, `In Progress`, `Done`, `Blocked` (note why).
 (List anything the team decided to change from `features.md` /
 `architecture.md` / `database-schema.md`, with date and reason — e.g. a
 feature descoped, a different library used, a schema field renamed.)
+
+- 2026-12-03 — Forecasting uses a **simple moving average over the trailing 3
+  months**, not linear regression. Category spend histories are short, noisy
+  and often contain zero months; a fitted line can overfit one spike and
+  extrapolate to a negative or implausibly large next value, while SMA makes
+  no trend assumption and works without a minimum number of points. The cost
+  is lag behind a real trend, acceptable for a next-month estimate. The report
+  endpoint returns a contiguous 6-month history by default (max 24), keeps
+  empty months as zero, and lets the pure `forecastNextPeriod` do the maths.
 
 - 2026-10-19 — `totalBalance` on the dashboard is all-time net (income minus
   expenses), while `totalIncome`, `totalExpenses` and `savings` are scoped to
