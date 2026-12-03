@@ -23,7 +23,7 @@ Mid-sem scope = Increments 1–4 below, at minimum. Everything past that is
 | 4 | Savings Goals | In Progress | Backend service, CRUD routes/controller/validator and tests are done (`/api/savings-goals`, unit tests passing). `GoalsPage`/`GoalCard`/`GoalForm` are built with 45 component tests and a page integration suite; the DB-backed HTTP suite is written but unrun — blocked on `TEST_DATABASE_URL` |
 | 5 | Dashboard | In Progress | Aggregation endpoint (`GET /api/dashboard`) and the full dashboard UI (summary cards, category chart, recent list, skeleton loading) are done; unit + component tests pass and the endpoint was manually verified against 540 seeded rows, but the DB-backed HTTP suite is unrun — blocked on `TEST_DATABASE_URL` |
 | 6 | Subscriptions | In Progress | Backend service, CRUD routes/controller/validator and the pure rollup/renewal maths are done at `/api/subscriptions`, with unit + client tests passing. `SubscriptionsPage`/`SubscriptionCard`/`SubscriptionForm` are built. The DB-backed HTTP suite is written but unrun — blocked on `TEST_DATABASE_URL` |
-| 7 | Rule Engine | In Progress | Backend done: pure `ruleEngineService.evaluate`, FinancialRule CRUD under `/api/rule-engine/rules`, priority/reorder management, and automatic categorization in transaction creation. Rules management UI still to build |
+| 7 | Rule Engine | Done | Pure `ruleEngineService.evaluate`, FinancialRule CRUD under `/api/rule-engine/rules`, priority/reorder management, automatic categorization in transaction creation, and the ordered Rules page with drag/keyboard reorder, active toggle, edit/delete and the create/edit modal all in place; server and client suites pass |
 | 8 | Forecasting | Not Started | |
 | 9 | Anomaly Flagging | Not Started | |
 | 10 | Reports | Not Started | |
@@ -294,11 +294,20 @@ Status values: `Not Started`, `In Progress`, `Done`, `Blocked` (note why).
       supplied, active rules are evaluated; a match sets the category and
       `source: 'rule'`, otherwise the row stays uncategorized (`categoryId:
       null`)
-- [ ] Frontend rule management UI
+- [x] Frontend rule management UI — `RulesPage` is a numbered vertical list,
+      not a grid: drag-handle, priority circle, plain-language sentence,
+      inline active switch, and hover-revealed edit/delete. Reordering updates
+      the list optimistically and rolls back with a toast if the save fails;
+      inactive rules stay listed at reduced emphasis. `RuleForm` in a `Modal`
+      switches between a description value and a rupee amount (converted to
+      integer paise before submit) and picks the action category.
 - [x] Tests: pure priority/first-match suite in
       `tests/unit/ruleEngineService.test.js`, CRUD suite in
-      `tests/unit/ruleService.test.js`, and transaction categorization wiring
-      in `tests/unit/transactionService.test.js`
+      `tests/unit/ruleService.test.js`, transaction categorization wiring in
+      `tests/unit/transactionService.test.js`, and 10 client integration tests
+      in `client/tests/integration/RulesPage.test.jsx` covering the empty
+      state, sentences, optimistic reorder + rollback, keyboard reorder,
+      toggle, delete and paise conversion
 
 ### Forecasting
 
