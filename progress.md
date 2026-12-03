@@ -25,7 +25,7 @@ Mid-sem scope = Increments 1–4 below, at minimum. Everything past that is
 | 6 | Subscriptions | In Progress | Backend service, CRUD routes/controller/validator and the pure rollup/renewal maths are done at `/api/subscriptions`, with unit + client tests passing. `SubscriptionsPage`/`SubscriptionCard`/`SubscriptionForm` are built. The DB-backed HTTP suite is written but unrun — blocked on `TEST_DATABASE_URL` |
 | 7 | Rule Engine | Done | Pure `ruleEngineService.evaluate`, FinancialRule CRUD under `/api/rule-engine/rules`, priority/reorder management, automatic categorization in transaction creation, and the ordered Rules page with drag/keyboard reorder, active toggle, edit/delete and the create/edit modal all in place; server and client suites pass |
 | 8 | Forecasting | In Progress | `forecastService.forecastNextPeriod` (SMA) and `ForecastChart` are done with unit/helper tests; the report endpoint is wired at `GET /api/reports/forecast`. No Reports page yet, and the HTTP integration suite is unrun |
-| 9 | Anomaly Flagging | Not Started | |
+| 9 | Anomaly Flagging | In Progress | Pure `anomalyService.detectAnomaly` (strict threshold comparison, default 2×) and its unit suite are done; wiring to report/API data and the AI explanation are still open |
 | 10 | Reports | In Progress | Category spend forecast report endpoint (`GET /api/reports/forecast`) is built; the other report types and the Reports page are still open |
 | 11 | AI Enhancements (categorization, summary, anomaly text) | Not Started | |
 | 12 | Hardening & Testing | Not Started | |
@@ -340,9 +340,12 @@ Status values: `Not Started`, `In Progress`, `Done`, `Blocked` (note why).
 
 ### Anomaly Flagging
 
-- [ ] `anomalyService` threshold check
+- [x] `anomalyService` threshold check — pure `detectAnomaly(currentSpend,
+      historicalAverage, threshold = 2)`; no AI, Prisma, clock or network
 - [ ] Integration with AI explanation text
-- [ ] Tests: unit test for threshold logic
+- [x] Tests: `tests/unit/anomalyService.test.js` covers default/custom
+      thresholds, just under / exactly at / just over the boundary, and a zero
+      historical average without dividing by zero or throwing
 
 ### Reports
 
