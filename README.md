@@ -73,42 +73,42 @@ FinTrack is an npm-workspaces monorepo with a React + Vite single-page client, a
 
 ## Features and implementation status
 
-Statuses are grounded in the source code and in [`progress.md`](./progress.md). Where a feature is implemented but its database-backed integration suite could not be executed (no `TEST_DATABASE_URL` on the development machine), that is stated explicitly rather than hidden.
+Statuses are grounded in the source code and in [`progress.md`](./progress.md). Database-backed integration suites now run against the configured Neon database when `TEST_DATABASE_URL` is supplied; a dedicated test branch remains recommended for repeated local runs.
 
 ### Feature status
 
-| Area             | Feature                                        | Status      | Evidence / notes                                                                                                              |
-| ---------------- | ---------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Auth             | Registration and login                         | Done        | `authService.js`, `authController.js`, `authRoutes.js`, `LoginPage.jsx`, `RegisterPage.jsx`                                   |
-| Auth             | JWT-protected routes                           | Done        | `authMiddleware.js`, `RequireAuth.jsx`; HS256, 1-hour tokens                                                                  |
-| Auth             | Password hashing                               | Done        | bcrypt cost 12 in `authService.js`                                                                                            |
-| Auth             | Rate limiting on `/api/auth/*`                 | Not started | Listed as an open item in `progress.md`                                                                                       |
-| Transactions     | Create / list / get / edit / delete            | Done        | `transactionService.js`, `transactionController.js`, `TransactionsPage.jsx`                                                   |
-| Transactions     | Type support: income, expense, transfer        | Done        | `TxType` enum and transaction form                                                                                            |
-| Transactions     | Idempotent creation via `Idempotency-Key`      | Done        | `IdempotencyKey` table, unit tests; HTTP integration suite written but unrun                                                  |
-| Transactions     | Search and filters                             | Done        | UI: search, category, from/to date, payment method; API also supports `type` and cursor pagination                            |
-| Transactions     | Category pickers load real UUIDs               | Done        | `GET /api/categories`; no hardcoded category ids                                                                              |
-| Budgets          | Monthly budget per category                    | Done        | `Budget` unique `(userId, categoryId, period)`                                                                                |
-| Budgets          | Utilisation and 80% / 100% alerts              | Done        | `budgetMath.js`, `BudgetsPage.jsx` + toasts                                                                                   |
-| Budgets          | Concurrency-safe atomic spend increment        | Done        | `applyTransactionToBudget` uses `{ spent: { increment } }`; unit-test guarded; concurrency integration test written but unrun |
-| Budgets          | Spend roll-back on transaction edit/delete     | Not started | Known deviation: editing or deleting a transaction does not yet decrement `Budget.spent`                                      |
-| Goals            | Create / list / edit / delete goals            | Done        | `goalService.js`, `goalMath.js`, `GoalsPage.jsx`; delete action added on the card                                             |
-| Goals            | Required monthly contribution                  | Done        | Pure integer maths with rounding up and overdue handling                                                                      |
-| Dashboard        | Summary cards, all-time balance, period totals | Done        | `dashboardService.js`, `DashboardPage.jsx`, `SummaryCard.jsx`                                                                 |
-| Dashboard        | Category breakdown chart                       | Done        | Recharts donut + `categoryColors.js`                                                                                          |
-| Dashboard        | Recent transactions                            | Done        | Last 5 rows in the same dashboard payload                                                                                     |
-| Subscriptions    | CRUD                                           | Done        | `subscriptionService.js`, `SubscriptionsPage.jsx`                                                                             |
-| Subscriptions    | Monthly / annual roll-up                       | Done        | `subscriptionMath.js`; monthly and yearly normalisation                                                                       |
-| Subscriptions    | Renewal reminders                              | Done        | `daysUntilRenewal`, 0–7 day warning window                                                                                    |
-| Theming          | Light / dark mode                              | Done        | Tailwind v4 tokens, `uiStore.js`, `ThemeToggle.jsx`                                                                           |
-| Demo data        | Demo seed script                               | Done        | `server/prisma/seedDemo.js`, `npm run db:seed:demo`                                                                           |
-| Rule engine      | Priority rules, first match wins               | Not started | Schema model exists, service/UI do not                                                                                        |
-| Forecasting      | Next-period spend prediction                   | Not started | —                                                                                                                             |
-| Anomaly flagging | Deterministic threshold check                  | Not started | —                                                                                                                             |
-| Reports          | Monthly/category/yearly reports                | Not started | `/reports` renders a placeholder page                                                                                         |
-| AI enhancements  | Categorisation / summary / anomaly text        | Not started | Groq not integrated; `GROQ_API_KEY` reserved in env template                                                                  |
-| Deployment       | Vercel + Render + Neon                         | Not started | Topology documented in `architecture.md`; no deploy config in repo                                                            |
-| Demo video       | Recorded walkthrough                           | Not started | Open item in `progress.md`                                                                                                    |
+| Area             | Feature                                        | Status      | Evidence / notes                                                                                                  |
+| ---------------- | ---------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------- |
+| Auth             | Registration and login                         | Done        | `authService.js`, `authController.js`, `authRoutes.js`, `LoginPage.jsx`, `RegisterPage.jsx`                       |
+| Auth             | JWT-protected routes                           | Done        | `authMiddleware.js`, `RequireAuth.jsx`; HS256, 1-hour tokens                                                      |
+| Auth             | Password hashing                               | Done        | bcrypt cost 12 in `authService.js`                                                                                |
+| Auth             | Rate limiting on `/api/auth/*`                 | Done        | `rateLimiters.js`: 20 attempts per IP per 15 minutes; write and AI limiters also applied                          |
+| Transactions     | Create / list / get / edit / delete            | Done        | `transactionService.js`, `transactionController.js`, `TransactionsPage.jsx`                                       |
+| Transactions     | Type support: income, expense, transfer        | Done        | `TxType` enum and transaction form                                                                                |
+| Transactions     | Idempotent creation via `Idempotency-Key`      | Done        | `IdempotencyKey` table, unit tests and DB-backed HTTP replay tests pass                                           |
+| Transactions     | Search and filters                             | Done        | UI: search, category, from/to date, payment method; API also supports `type` and cursor pagination                |
+| Transactions     | Category pickers load real UUIDs               | Done        | `GET /api/categories`; no hardcoded category ids                                                                  |
+| Budgets          | Monthly budget per category                    | Done        | `Budget` unique `(userId, categoryId, period)`                                                                    |
+| Budgets          | Utilisation and 80% / 100% alerts              | Done        | `budgetMath.js`, `BudgetsPage.jsx` + toasts                                                                       |
+| Budgets          | Concurrency-safe atomic spend increment        | Done        | `applyTransactionToBudget` uses `{ spent: { increment } }`; unit and 10-trial concurrency integration tests pass  |
+| Budgets          | Spend roll-back on transaction edit/delete     | Not started | Known deviation: editing or deleting a transaction does not yet decrement `Budget.spent`                          |
+| Goals            | Create / list / edit / delete goals            | Done        | `goalService.js`, `goalMath.js`, `GoalsPage.jsx`; delete action added on the card                                 |
+| Goals            | Required monthly contribution                  | Done        | Pure integer maths with rounding up and overdue handling                                                          |
+| Dashboard        | Summary cards, all-time balance, period totals | Done        | `dashboardService.js`, `DashboardPage.jsx`, `SummaryCard.jsx`                                                     |
+| Dashboard        | Category breakdown chart                       | Done        | Recharts donut + `categoryColors.js`                                                                              |
+| Dashboard        | Recent transactions                            | Done        | Last 5 rows in the same dashboard payload                                                                         |
+| Subscriptions    | CRUD                                           | Done        | `subscriptionService.js`, `SubscriptionsPage.jsx`                                                                 |
+| Subscriptions    | Monthly / annual roll-up                       | Done        | `subscriptionMath.js`; monthly and yearly normalisation                                                           |
+| Subscriptions    | Renewal reminders                              | Done        | `daysUntilRenewal`, 0–7 day warning window                                                                        |
+| Theming          | Light / dark mode                              | Done        | Tailwind v4 tokens, `uiStore.js`, `ThemeToggle.jsx`                                                               |
+| Demo data        | Demo seed script                               | Done        | `server/prisma/seedDemo.js`, `npm run db:seed:demo`                                                               |
+| Rule engine      | Priority rules, first match wins               | Done        | `ruleEngineService.js`, rule CRUD/reorder, `RulesPage.jsx`; unit and HTTP priority tests pass                     |
+| Forecasting      | Next-period spend prediction                   | Done        | `forecastService.js`, `GET /api/reports/forecast`, `ForecastChart`; unit and HTTP tests pass                      |
+| Anomaly flagging | Deterministic threshold check                  | Done        | `anomalyService.js`, nullable `anomaly` in the forecast report, dismissible warning banner                        |
+| Reports          | Monthly/category/yearly reports                | Done        | `reportService.js`, `reportMath.js`, tabbed Reports page; unit and HTTP tests pass                                |
+| AI enhancements  | Categorisation / summary / anomaly text        | Done        | `groqClient.js`, `aiService.js`, suggestion chip, dashboard summary and anomaly explanations; contract tests pass |
+| Deployment       | Vercel + Render + Neon                         | Not started | Topology documented in `architecture.md`; no deploy config in repo                                                |
+| Demo video       | Recorded walkthrough                           | Not started | Open item in `progress.md`                                                                                        |
 
 ### Increment status
 
@@ -119,18 +119,18 @@ The same status board used by the team (`progress.md`) tracks 13 increments:
 | 1   | Foundation (auth, skeleton, DB, deploy pipeline) | In progress |
 | 2   | Transactions (CRUD, idempotency)                 | Done        |
 | 3   | Budgets (utilisation, concurrency-safe update)   | In progress |
-| 4   | Savings Goals                                    | In progress |
-| 5   | Dashboard                                        | In progress |
-| 6   | Subscriptions                                    | In progress |
-| 7   | Rule Engine                                      | Not started |
-| 8   | Forecasting                                      | Not started |
-| 9   | Anomaly Flagging                                 | Not started |
-| 10  | Reports                                          | Not started |
-| 11  | AI Enhancements                                  | Not started |
-| 12  | Hardening & Testing                              | Not started |
+| 4   | Savings Goals                                    | Done        |
+| 5   | Dashboard                                        | Done        |
+| 6   | Subscriptions                                    | Done        |
+| 7   | Rule Engine                                      | Done        |
+| 8   | Forecasting                                      | Done        |
+| 9   | Anomaly Flagging                                 | Done        |
+| 10  | Reports                                          | Done        |
+| 11  | AI Enhancements                                  | Done        |
+| 12  | Hardening & Testing                              | Done        |
 | 13  | Deployment & Demo Prep                           | Not started |
 
-"In progress" for increments 3–6 means the feature is built and unit/component tested, but its database-backed HTTP integration suite has not been executed, and some increments still carry known gaps (for example, budget spend not rolling back on transaction edit/delete).
+"In progress" for increments 1 and 3 reflects the remaining deploy pipeline and the known budget roll-back gap; all DB-backed HTTP integration suites now pass.
 
 ---
 
@@ -151,7 +151,7 @@ The same status board used by the team (`progress.md`) tracks 13 increments:
 | Database             | PostgreSQL                                        | Neon free tier in development; pooled + direct URLs             |
 | Validation           | Zod 4                                             | Request schemas shared through `commonValidator.js`             |
 | Auth                 | `jsonwebtoken` + `bcrypt`                         | HS256 tokens, bcrypt cost 12                                    |
-| Security middleware  | `helmet`, `cors`                                  | Applied globally in `app.js`                                    |
+| Security middleware  | `helmet`, `cors`, `express-rate-limit`            | Applied globally/route-level in `app.js` and `rateLimiters.js`  |
 | Logging              | `morgan`                                          | Development request logging                                     |
 | Environment          | `dotenv`                                          | Loaded in `app.js`                                              |
 | Testing              | Vitest 5, Testing Library, Supertest, jsdom       | Separate node and jsdom environments                            |
@@ -200,7 +200,7 @@ The repository supports a repeatable demo dataset: see [Demo data](#demo-data) u
 - **Node.js >= 20** (declared in the root and server `engines`).
 - **npm** (bundled with Node).
 - A **PostgreSQL** database. Development used the free **Neon** tier, whose pooled/direct connection split the project's Prisma configuration expects.
-- Optionally, a **Groq API key** for the planned AI layer. The feature is not implemented, so the key is not required to run the app.
+- Optionally, a **Groq API key** for the AI layer. Without it, AI-assisted features fall back to deterministic or null responses and the rest of the app still works.
 
 ### 1. Clone
 
@@ -229,16 +229,20 @@ cp server/.env.example server/.env
 
 Then fill in `server/.env`:
 
-| Variable            | Purpose                                                           |
-| ------------------- | ----------------------------------------------------------------- |
-| `DATABASE_URL`      | Pooled PostgreSQL connection used by the app at runtime           |
-| `DIRECT_URL`        | Direct connection used only by `prisma migrate`                   |
-| `JWT_SECRET`        | Long random string used to sign JWTs                              |
-| `GROQ_API_KEY`      | Reserved for the planned AI layer; can be left empty              |
-| `PORT`              | Local port, defaults to `5001`                                    |
-| `TEST_DATABASE_URL` | Throwaway database for integration suites; optional for local dev |
+| Variable                        | Purpose                                                           |
+| ------------------------------- | ----------------------------------------------------------------- |
+| `DATABASE_URL`                  | Pooled PostgreSQL connection used by the app at runtime           |
+| `DIRECT_URL`                    | Direct connection used only by `prisma migrate`                   |
+| `JWT_SECRET`                    | Long random string used to sign JWTs                              |
+| `GROQ_API_KEY`                  | AI provider key; optional, with deterministic/null fallbacks      |
+| `PORT`                          | Local port, defaults to `5001`                                    |
+| `TEST_DATABASE_URL`             | Throwaway database for integration suites; optional for local dev |
+| `RATE_LIMIT_WRITE_MAX`          | Optional write-request limit override; default 100 per 15 min     |
+| `RATE_LIMIT_AUTH_MAX`           | Optional auth-attempt limit override; default 20 per 15 min       |
+| `RATE_LIMIT_AI_MAX`             | Optional per-user AI limit override; default 30 per 15 min        |
+| `PRISMA_TRANSACTION_TIMEOUT_MS` | Optional interactive-transaction timeout; default 20000           |
 
-On Neon, use the **pooled** connection string as `DATABASE_URL` and the **direct** string as `DIRECT_URL`. A Neon dev branch is the cheapest option for `TEST_DATABASE_URL`.
+On Neon, use the **pooled** connection string as `DATABASE_URL` and the **direct** string as `DIRECT_URL`. A Neon dev branch is the cheapest option for `TEST_DATABASE_URL`. The integration suite raises the rate limits and transaction timeout only for tests, so production defaults stay in force.
 
 **Client**
 
@@ -468,20 +472,20 @@ The project's documented requirement IDs are used where they exist. Rows without
 | FR-BUD-02   | Calculate budget utilisation from recorded transactions                                                       | Implemented                                                    |
 | FR-GOAL-01  | Create a savings goal with a target and deadline                                                              | Implemented                                                    |
 | FR-SUB-01   | Track subscriptions and compute cost roll-ups                                                                 | Implemented                                                    |
-| FR-RULE-01  | Evaluate rules in priority order; first match applies                                                         | Not implemented                                                |
-| FR-FCST-01  | Forecast next-period spend per category from history                                                          | Not implemented                                                |
+| FR-RULE-01  | Evaluate rules in priority order; first match applies                                                         | Implemented; unit and HTTP priority tests pass                 |
+| FR-FCST-01  | Forecast next-period spend per category from history                                                          | Implemented; unit and HTTP forecast tests pass                 |
 
 ### Non-functional requirements
 
-| ID             | Requirement                                                                               | Status                                                                            |
-| -------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| NFR-REL-02     | Budget updates are safe under concurrent writes (no lost updates)                         | Implemented with atomic increment; concurrency integration test written but unrun |
-| NFR-MNT-01     | Business logic lives in the service layer and is unit-testable                            | Implemented; services are unit-tested with mocked Prisma                          |
-| README summary | Money is never stored or calculated as a float                                            | Implemented: `Int` paise columns, integer arithmetic                              |
-| README summary | Passwords are stored only as bcrypt hashes and never returned to clients                  | Implemented                                                                       |
-| README summary | Protected endpoints require a valid bearer token and scope data to the authenticated user | Implemented                                                                       |
-| README summary | Unexpected errors never leak stack traces or raw database messages                        | Implemented in `errorHandler.js`                                                  |
-| README summary | The application runs on free infrastructure only                                          | Honoured in dependency choices so far; deployment still outstanding               |
+| ID             | Requirement                                                                               | Status                                                                      |
+| -------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| NFR-REL-02     | Budget updates are safe under concurrent writes (no lost updates)                         | Implemented with atomic increment; unit and 10-trial concurrency tests pass |
+| NFR-MNT-01     | Business logic lives in the service layer and is unit-testable                            | Implemented; services are unit-tested with mocked Prisma                    |
+| README summary | Money is never stored or calculated as a float                                            | Implemented: `Int` paise columns, integer arithmetic                        |
+| README summary | Passwords are stored only as bcrypt hashes and never returned to clients                  | Implemented                                                                 |
+| README summary | Protected endpoints require a valid bearer token and scope data to the authenticated user | Implemented                                                                 |
+| README summary | Unexpected errors never leak stack traces or raw database messages                        | Implemented in `errorHandler.js`                                            |
+| README summary | The application runs on free infrastructure only                                          | Honoured in dependency choices so far; deployment still outstanding         |
 
 ---
 
@@ -499,7 +503,7 @@ flowchart TD
     end
 
     subgraph Server["Server — Express"]
-        Middleware["Middleware: helmet, cors, json, auth, errors"]
+        Middleware["Middleware: helmet, cors, rate limits, json, auth, errors"]
         Routes["Routes"]
         Controllers["Controllers — validate + shape HTTP"]
         Validators["Zod validators"]
@@ -532,7 +536,7 @@ The strict layering in `architecture.md` is followed in the code:
 3. **Services** hold all business logic and own database access through the shared Prisma client.
 4. **`lib/prismaClient.js`** is the single Prisma instance, imported by services only.
 
-Middleware handles cross-cutting concerns: `helmet`, `cors`, JSON parsing, `morgan` logging, bearer-token authentication, and a single terminal error handler.
+Middleware handles cross-cutting concerns: `helmet`, `cors`, rate limiting, JSON parsing, `morgan` logging, bearer-token authentication, and a single terminal error handler.
 
 ### Request flow example — create a transaction
 
@@ -707,11 +711,11 @@ The dashboard is a read-only aggregate, computed with Prisma `groupBy` rather th
 - `categoryBreakdown` — expense totals per category with each category's percentage of the period's expenses;
 - `recentTransactions` — the latest five rows.
 
-Transfers are excluded from every total. The response also includes `aiSummary: null`, a reserved slot for the planned AI narrative.
+Transfers are excluded from every total. The response also includes `aiSummary`, which is the generated narrative when the AI provider is available and configured, otherwise `null`.
 
-### Not yet implemented
+### Implemented scope
 
-The following have schema or UI placeholders but no business logic: the financial rule engine, spend forecasting, anomaly flagging, reports, and AI enhancements. The `FinancialRule` model, the `TxSource.rule`/`ai` enum values, the `/rules` and `/reports` routes, and the `GROQ_API_KEY` environment variable exist as preparation, not as working features.
+The rule engine, forecasting, anomaly flagging, reports and AI enhancements all have service logic, routes and UI. Remaining work is deployment, demo recording, dependency-advisory upgrades, and reversing budget spend when a transaction is edited or deleted.
 
 ---
 
@@ -772,37 +776,40 @@ Client fixtures import the server's real maths functions (`budgetMath.js`, `goal
 
 ### Verified results
 
-Results below were obtained on **2026-10-19** from a clean local run.
+Results below were obtained on **2026-12-04** from a clean local run.
 
-| Check             | Command                       | Result                                                                        |
-| ----------------- | ----------------------------- | ----------------------------------------------------------------------------- |
-| Server unit tests | `npm test --workspace server` | **159 passed** across 6 files                                                 |
-| Client tests      | `npm test --workspace client` | **154 passed** across 18 files                                                |
-| Lint              | `npm run lint`                | Passed                                                                        |
-| Production build  | `npm run build`               | Succeeded; JS bundle ~754 kB (gzip ~229 kB) with Vite's >500 kB chunk warning |
+| Check                    | Command                       | Result                                                                        |
+| ------------------------ | ----------------------------- | ----------------------------------------------------------------------------- |
+| Server unit tests        | `npm test --workspace server` | **330 passed** across 19 files                                                |
+| Server integration tests | `npm run test:integration`    | **116 passed** across 10 files                                                |
+| Client tests             | `npm test --workspace client` | **195 passed** across 25 files                                                |
+| Lint                     | `npm run lint`                | Passed                                                                        |
+| Format check             | `npm run format:check`        | Passed                                                                        |
+| Production build         | `npm run build`               | Succeeded; JS bundle ~850 kB (gzip ~252 kB) with Vite's >500 kB chunk warning |
 
 ### Not verified
 
-| Check                    | Reason                                                                                                       |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| Server integration tests | `TEST_DATABASE_URL` is not configured on the development machine; all DB-backed suites are written but unrun |
-| Budget concurrency test  | Included in the integration suite; blocked by the same missing test database                                 |
-| Deployment               | No deployment has been performed from this repository                                                        |
+| Check                 | Reason                                                                                                                  |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Dedicated test branch | The suite ran with an inline `TEST_DATABASE_URL` against the configured Neon database; a separate branch is recommended |
+| Deployment            | No deployment has been performed from this repository                                                                   |
 
 ### Requirement-to-test mapping
 
-| Requirement / behaviour              | Implementation                                  | Test evidence                                                                                           |
-| ------------------------------------ | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| FR-AUTH-01                           | `authService.login` / `register`                | `server/tests/unit/authService.test.js`; integration suite written, unrun                               |
-| FR-TRANS-03 (idempotency)            | `transactionService.createTransaction`          | `server/tests/unit/transactionService.test.js`                                                          |
-| NFR-REL-02 (atomic budget increment) | `budgetService.applyTransactionToBudget`        | `server/tests/unit/budgetService.test.js`; `tests/integration/budgetConcurrency.test.js` written, unrun |
-| FR-BUD-02 / thresholds               | `budgetMath.evaluateThresholds`, `toBudgetView` | `server/tests/unit/budgetService.test.js`; `client/tests/unit/budgets/*`                                |
-| FR-GOAL-01 / contribution maths      | `goalMath.calculateRequiredMonthlyContribution` | `server/tests/unit/goalService.test.js`; goal fixtures                                                  |
-| FR-SUB-01 / roll-up                  | `subscriptionMath.rollupSubscriptions`          | `server/tests/unit/subscriptionService.test.js`; `client/tests/integration/SubscriptionsPage.test.jsx`  |
-| Dashboard aggregation                | `dashboardMath`, `dashboardService`             | `server/tests/unit/dashboardService.test.js`; `client/tests/integration/DashboardPage.test.jsx`         |
-| Theme tokens                         | `tailwind.config.js`, `index.css`               | `client/tests/unit/theme/warningTokens.test.js`                                                         |
-| Transaction filters / editing        | `TransactionsPage`, `TransactionForm`           | `client/tests/integration/TransactionsPage.test.jsx`, `client/tests/unit/transactions/*`                |
-| Goal deletion                        | `GoalCard`, `GoalsPage`                         | `client/tests/unit/goals/GoalCard.test.jsx`, `client/tests/integration/GoalsPage.test.jsx`              |
+| Requirement / behaviour              | Implementation                                  | Test evidence                                                                                          |
+| ------------------------------------ | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| FR-AUTH-01                           | `authService.login` / `register`                | `server/tests/unit/authService.test.js`; DB-backed auth integration suite passes                       |
+| FR-TRANS-03 (idempotency)            | `transactionService.createTransaction`          | `server/tests/unit/transactionService.test.js`; transaction integration replay tests pass              |
+| NFR-REL-02 (atomic budget increment) | `budgetService.applyTransactionToBudget`        | `server/tests/unit/budgetService.test.js`; `tests/integration/budgetConcurrency.test.js` passes        |
+| FR-RULE-01 (priority)                | `ruleEngineService.evaluate`                    | `server/tests/unit/ruleEngineService.test.js`; `tests/integration/rule.test.js` priority test passes   |
+| Category scoping                     | `categoryService.listCategoriesForUser`         | `server/tests/unit/categoryService.test.js`; `tests/integration/category.test.js` passes               |
+| FR-BUD-02 / thresholds               | `budgetMath.evaluateThresholds`, `toBudgetView` | `server/tests/unit/budgetService.test.js`; `client/tests/unit/budgets/*`                               |
+| FR-GOAL-01 / contribution maths      | `goalMath.calculateRequiredMonthlyContribution` | `server/tests/unit/goalService.test.js`; goal fixtures                                                 |
+| FR-SUB-01 / roll-up                  | `subscriptionMath.rollupSubscriptions`          | `server/tests/unit/subscriptionService.test.js`; `client/tests/integration/SubscriptionsPage.test.jsx` |
+| Dashboard aggregation                | `dashboardMath`, `dashboardService`             | `server/tests/unit/dashboardService.test.js`; `client/tests/integration/DashboardPage.test.jsx`        |
+| Theme tokens                         | `tailwind.config.js`, `index.css`               | `client/tests/unit/theme/warningTokens.test.js`                                                        |
+| Transaction filters / editing        | `TransactionsPage`, `TransactionForm`           | `client/tests/integration/TransactionsPage.test.jsx`, `client/tests/unit/transactions/*`               |
+| Goal deletion                        | `GoalCard`, `GoalsPage`                         | `client/tests/unit/goals/GoalCard.test.jsx`, `client/tests/integration/GoalsPage.test.jsx`             |
 
 ---
 
@@ -814,10 +821,11 @@ Results below were obtained on **2026-10-19** from a clean local run.
 - **Timing-resistant login.** A missing account still runs a bcrypt comparison against a dummy hash and returns the same error as a wrong password, so the response does not reveal whether an email exists.
 - **JWT authentication.** HS256 tokens with a 1-hour lifetime; `authMiddleware` verifies the bearer token and then reloads the user from the database, so a token for a deleted account stops working immediately.
 - **Input validation.** Zod schemas parse bodies, queries and params before services run; invalid input returns `400` with field-level details.
-- **User scoping.** Every financial query is scoped by `userId`. A resource belonging to another user returns `404`, not `403`, so ids are not confirmed.
+- **User scoping.** Every financial query is scoped by `userId`, including category attachment on transactions and the atomic budget increment. A resource belonging to another user returns `404`, not `403`, so ids are not confirmed.
 - **Safe error surface.** `errorHandler.js` maps typed errors and known Prisma/Zod errors to a stable envelope and returns a generic `500` for anything else. Stack traces and raw database messages are never sent to the client.
-- **HTTP hardening.** `helmet`, `cors`, and a `100kb` JSON body limit are applied globally.
-- **No secrets in the repository.** Only `.env.example` templates are tracked; `.env` files are gitignored.
+- **HTTP hardening.** `helmet`, `cors`, and a `100kb` JSON body limit are applied globally; a unit test asserts the Helmet headers and that `X-Powered-By` is absent.
+- **Rate limiting.** 100 writes per IP per 15 minutes, 20 auth attempts per IP per 15 minutes, and 30 AI calls per authenticated user per 15 minutes. The write limiter skips reads; the AI limiter is keyed by user id rather than IP.
+- **No secrets in the repository.** Only `.env.example` templates are tracked; `.env` files are gitignored. A scan of the current tree and all commit history found no key material.
 
 ### Verified reliability measures
 
@@ -842,7 +850,8 @@ Results below were obtained on **2026-10-19** from a clean local run.
 
 ### Known gaps
 
-- No rate limiting on `/api/auth/*` or write endpoints.
+- Rate-limit counters use the in-memory store, so they reset on restart and are not shared across multiple server instances.
+- `npm audit --omit=dev` reports 8 high advisories in existing dependencies (Prisma, React Router, Zod and transitive packages); upgrades are tracked separately from this hardening pass.
 - Editing or deleting a transaction does not decrement `Budget.spent`.
 - `DesignSystemPage.jsx` and `ComponentDemoPage.jsx` are temporary review harnesses.
 - `FinancialRule` and `Activity` models exist but no service writes to them yet.
@@ -861,26 +870,26 @@ The work is broken down by increment, as documented in `progress.md`:
 - **Savings goals:** CRUD, contribution maths, progress UI.
 - **Dashboard:** aggregation endpoint, summary cards, chart, recent list.
 - **Subscriptions:** CRUD, roll-up, renewal warnings, UI.
-- **Remaining:** rule engine, forecasting, anomaly flagging, reports, AI enhancements, hardening, deployment, demo.
+- **Remaining:** deployment, demo recording, and dependency-advisory upgrades.
 
 ### Milestone summary
 
-| Milestone               | Scope                                           | Status                          |
-| ----------------------- | ----------------------------------------------- | ------------------------------- |
-| Core end-to-end flow    | Login → transaction → budget update → dashboard | Implemented, unit/client tested |
-| Mid-semester evaluation | Increments 1–4 at minimum                       | Tracked in `progress.md`        |
-| Remaining semester      | Increments 7–13                                 | Not started                     |
+| Milestone               | Scope                                           | Status                                           |
+| ----------------------- | ----------------------------------------------- | ------------------------------------------------ |
+| Core end-to-end flow    | Login → transaction → budget update → dashboard | Implemented; unit, client and integration tested |
+| Mid-semester evaluation | Increments 1–4 at minimum                       | Tracked in `progress.md`                         |
+| Remaining semester      | Deployment and demo prep                        | Not started                                      |
 
 ### Risk register
 
-| Risk                                                    | Impact                                                      | Mitigation in the project                                                                                                    |
-| ------------------------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Integration tests cannot run without a test database    | DB-level behaviour, including concurrency, stays unverified | `TEST_DATABASE_URL` guard prevents accidental data loss; create a Neon dev branch to unblock                                 |
-| Budget spend not rolled back on transaction edit/delete | Budget totals can become inconsistent                       | Documented deviation; mirror-image atomic decrement planned                                                                  |
-| No rate limiting                                        | Credential-guessing exposure                                | Listed as an open hardening item                                                                                             |
-| AI dependency unavailable or malformed                  | A feature could fail                                        | Documented rule: AI is additive with a deterministic fallback and must never change the status of an otherwise valid request |
-| Free-tier database sleeps when idle                     | First request latency                                       | Acceptable for the course timeline; pooled connection string used                                                            |
-| Deployment not yet performed                            | Demo depends on local setup                                 | Deployment topology documented; scripts are environment-driven                                                               |
+| Risk                                                    | Impact                                                     | Mitigation in the project                                                                                                    |
+| ------------------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| No dedicated test database branch                       | Integration runs depend on an externally supplied database | `TEST_DATABASE_URL` guard prevents accidental data loss; create a Neon dev branch for repeatable runs                        |
+| Budget spend not rolled back on transaction edit/delete | Budget totals can become inconsistent                      | Documented deviation; mirror-image atomic decrement planned                                                                  |
+| In-memory rate-limit store                              | Limits reset on restart and are per instance               | Acceptable for the single-instance course deployment; move to a shared store if scaled out                                   |
+| AI dependency unavailable or malformed                  | A feature could fail                                       | Documented rule: AI is additive with a deterministic fallback and must never change the status of an otherwise valid request |
+| Free-tier database sleeps when idle                     | First request latency                                      | Acceptable for the course timeline; pooled connection string used                                                            |
+| Deployment not yet performed                            | Demo depends on local setup                                | Deployment topology documented; scripts are environment-driven                                                               |
 
 ### Requirements traceability
 
@@ -896,14 +905,13 @@ The requirement-to-test mapping in [Testing and verification](#testing-and-verif
 
 ### Current limitations
 
-1. **Rule engine, forecasting, anomaly flagging and reports are not implemented.** Routes exist as placeholders and the `FinancialRule` model exists, but no service logic backs them.
-2. **AI enhancements are not implemented.** `GROQ_API_KEY` is reserved in the env template and the architecture documents the fallback contract, but no Groq call exists yet.
-3. **Database-backed integration tests are unrun** in this environment because `TEST_DATABASE_URL` is not configured.
-4. **Budget spend does not roll back** when a transaction is edited or deleted.
-5. **No rate limiting** on authentication or write endpoints.
-6. **No deployment.** Vercel/Render/Neon topology is documented but no deployment configuration or live URL is present.
-7. **Temporary review pages** (`/design-system`, `/components`) remain in the route table.
-8. **The client bundle exceeds Vite's 500 kB warning threshold**, driven largely by charting.
+1. **Budget spend does not roll back** when a transaction is edited or deleted.
+2. **Rate-limit state is in memory**, so it resets on restart and is not shared across instances.
+3. **No dedicated test database branch is committed.** Integration tests need `TEST_DATABASE_URL`, supplied per run; the suite refuses to start without it.
+4. **No deployment.** Vercel/Render/Neon topology is documented but no deployment configuration or live URL is present.
+5. **Temporary review pages** (`/design-system`, `/components`) remain in the route table.
+6. **The client bundle exceeds Vite's 500 kB warning threshold**, driven largely by charting.
+7. **Eight high-severity dependency advisories remain** from `npm audit --omit=dev`; upgrades are tracked separately from feature work.
 
 ### Deliberately excluded scope
 
@@ -915,7 +923,7 @@ From `features.md`:
 
 ### Planned future work
 
-In roadmap order: rule engine, forecasting, anomaly flagging, reports, AI enhancements (with deterministic fallbacks), hardening (rate limiting, security review), full test execution against a test database, deployment, and the recorded demo.
+In roadmap order: dependency-advisory upgrades, a dedicated test database branch, deployment, and the recorded demo.
 
 ---
 
@@ -958,4 +966,4 @@ The repository includes commits and merge activity from multiple contributors, s
 
 ### Academic integrity
 
-All commands, paths, figures and status claims in this README are derived from the repository's source code, tests and project documentation. Where something could not be verified (integration tests, deployment, screenshots, team details), it is marked as unverified, not started, or `TODO`. No secrets, credentials or connection strings are included.
+All commands, paths, figures and status claims in this README are derived from the repository's source code, tests and project documentation. Where something could not be verified (deployment, screenshots, team details), it is marked as unverified, not started, or `TODO`. No secrets, credentials or connection strings are included.

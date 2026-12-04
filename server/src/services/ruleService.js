@@ -1,18 +1,8 @@
 import prisma from '../lib/prismaClient.js';
 import { NotFoundError, ValidationError } from '../lib/errors.js';
+import { assertCategoryUsable } from './categoryService.js';
 
 const ACTION_CATEGORY_SELECT = { select: { id: true, name: true } };
-
-async function assertCategoryUsable(userId, categoryId) {
-  const category = await prisma.category.findUnique({
-    where: { id: categoryId },
-    select: { id: true, userId: true },
-  });
-
-  if (!category || (category.userId !== null && category.userId !== userId)) {
-    throw new ValidationError('Category not found');
-  }
-}
 
 export async function createRule(userId, data) {
   await assertCategoryUsable(userId, data.actionCategoryId);

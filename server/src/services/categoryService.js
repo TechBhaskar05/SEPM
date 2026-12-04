@@ -1,4 +1,5 @@
 import prisma from '../lib/prismaClient.js';
+import { ValidationError } from '../lib/errors.js';
 
 /**
  * Categories a user can pick from.
@@ -39,4 +40,22 @@ export async function listCategoriesForUser(userId) {
   return categories
     .map(toCategoryView)
     .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * Ensures a category may be attached to one of a user's rows.
+ *
+ * A user may reference their own category or a system category (userId null).
+ * "No such category" and "another user's category" intentionally share one
+ * message so a client cannot use this check to discover other users' ids.
+ */
+export async function assertCategoryUsable(userId, categoryId) {
+  const category = await prisma.category.findUnique({
+    where: { id: categoryId },
+    select: { id: true, userId: true },
+  });
+
+  if (!category || (category.userId !== null && category.userId !== userId)) {
+    throw new ValidationError('Category not found');
+  }
 }

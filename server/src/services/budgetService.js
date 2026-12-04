@@ -17,6 +17,7 @@ import {
   periodForDate,
   toBudgetView,
 } from './budgetMath.js';
+import { assertCategoryUsable } from './categoryService.js';
 
 /**
  * Budget CRUD and the concurrency-safe spend increment.
@@ -59,14 +60,16 @@ const CATEGORY_SELECT = { select: { id: true, name: true } };
  *
  * This is deliberately NOT `budget = get(); budget.spent += amount; save()`.
  *
+ * @param {string} userId Owner of the budget and the transaction.
  * @param {string} budgetId
  * @param {number} amount  Paise to add. Must be a positive integer.
  * @param {object} [client] Prisma client or `$transaction` handle.
  * @returns {Promise<object>} The updated budget row, projected for the API.
  * @throws {ValidationError} if `amount` is not a positive integer.
- * @throws {NotFoundError} if the budget does not exist.
+ * @throws {NotFoundError} if the budget does not exist or belongs to another user.
  */
 export async function applyTransactionToBudget(
+  userId,
   budgetId,
   amount,
   client = prisma,
@@ -77,7 +80,7 @@ export async function applyTransactionToBudget(
 
   try {
     const budget = await client.budget.update({
-      where: { id: budgetId },
+      where: { id: budgetId, userId },
       // One statement, one round trip, evaluated by the database. `spent` is
       // never read into JS first, so nothing here can interleave.
       data: { spent: { increment: amount } },
@@ -204,22 +207,4 @@ export async function deleteBudget(userId, id) {
   if (!existing) throw new NotFoundError('Budget not found');
 
   await prisma.budget.delete({ where: { id } });
-}
-
-/**
- * A budget may only be attached to a category the user owns, or to a system
- * category (userId null). Anything else would either 404 on the FK or, worse,
- * let one user budget against another user's category.
- */
-async function assertCategoryUsable(userId, categoryId) {
-  const category = await prisma.category.findUnique({
-    where: { id: categoryId },
-    select: { id: true, userId: true },
-  });
-
-  // One message for "no such category" and "not yours": distinguishing them
-  // confirms the existence of another user's category id.
-  if (!category || (category.userId !== null && category.userId !== userId)) {
-    throw new ValidationError('Category not found');
-  }
 }

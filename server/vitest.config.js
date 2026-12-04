@@ -9,5 +9,6 @@ export default defineConfig({
     // single request can take a couple of seconds of pure network latency.
     // The default 5s is not enough for the multi-request flows.
     testTimeout: 30000,
+    hookTimeout: 30000,
   },
 });

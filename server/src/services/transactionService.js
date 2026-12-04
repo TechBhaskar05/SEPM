@@ -8,6 +8,7 @@ import {
   periodForDate,
 } from './budgetService.js';
 import { suggestCategory } from './aiService.js';
+import { assertCategoryUsable } from './categoryService.js';
 import { evaluate } from './ruleEngineService.js';
 
 /**
@@ -19,6 +20,26 @@ import { evaluate } from './ruleEngineService.js';
 
 /** Keys older than this are ignored on lookup (conventions.md: 24 hours). */
 const IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000;
+
+function positiveIntFromEnv(name, fallback) {
+  const parsed = Number.parseInt(process.env[name] ?? '', 10);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+/**
+ * The create transaction does several remote round trips under one
+ * interactive transaction. Prisma's 5s default is too tight when ten of them
+ * overlap against a hosted database, and expiring mid-flight rolls back a
+ * perfectly valid write.
+ */
+const TRANSACTION_MAX_WAIT_MS = positiveIntFromEnv(
+  'PRISMA_TRANSACTION_MAX_WAIT_MS',
+  10_000,
+);
+const TRANSACTION_TIMEOUT_MS = positiveIntFromEnv(
+  'PRISMA_TRANSACTION_TIMEOUT_MS',
+  20_000,
+);
 
 /** Shape stored in IdempotencyKey.responseBody and replayed verbatim. */
 function storedResponse(transaction, category, budget) {
@@ -75,7 +96,12 @@ async function applyBudgetForExpense(tx, created) {
 
   if (!budget) return null;
 
-  const updated = await applyTransactionToBudget(budget.id, created.amount, tx);
+  const updated = await applyTransactionToBudget(
+    created.userId,
+    budget.id,
+    created.amount,
+    tx,
+  );
 
   return budgetAlert(updated, created.amount);
 }
@@ -179,6 +205,7 @@ export async function suggestTransactionCategory(
 
 async function resolveCategorization(userId, data) {
   if (data.categoryId) {
+    await assertCategoryUsable(userId, data.categoryId);
     return { categoryId: data.categoryId, source: data.source ?? 'manual' };
   }
 
@@ -238,30 +265,33 @@ export async function createTransaction(userId, data, idempotencyKey) {
     // leaving a window where a crash stores a key with no response in it and
     // the next retry replays an empty object. Inside the callback all three
     // writes commit together or not at all.
-    const body = await prisma.$transaction(async (tx) => {
-      const created = await tx.transaction.create({
-        data: payload,
-        include: { category: { select: { id: true, name: true } } },
-      });
+    const body = await prisma.$transaction(
+      async (tx) => {
+        const created = await tx.transaction.create({
+          data: payload,
+          include: { category: { select: { id: true, name: true } } },
+        });
 
-      const budgetAlert =
-        created.type === 'expense' && created.categoryId
-          ? await applyBudgetForExpense(tx, created)
-          : null;
+        const budgetAlert =
+          created.type === 'expense' && created.categoryId
+            ? await applyBudgetForExpense(tx, created)
+            : null;
 
-      const response = storedResponse(created, created.category, budgetAlert);
+        const response = storedResponse(created, created.category, budgetAlert);
 
-      await tx.idempotencyKey.create({
-        data: {
-          userId,
-          key: idempotencyKey,
-          statusCode: 201,
-          responseBody: response,
-        },
-      });
+        await tx.idempotencyKey.create({
+          data: {
+            userId,
+            key: idempotencyKey,
+            statusCode: 201,
+            responseBody: response,
+          },
+        });
 
-      return response;
-    });
+        return response;
+      },
+      { maxWait: TRANSACTION_MAX_WAIT_MS, timeout: TRANSACTION_TIMEOUT_MS },
+    );
 
     return { transaction: body, statusCode: 201, replayed: false };
   } catch (error) {
@@ -366,6 +396,10 @@ export async function updateTransaction(userId, id, data) {
     where: { id, userId },
   });
   if (!existing) throw new NotFoundError('Transaction not found');
+
+  if (data.categoryId != null) {
+    await assertCategoryUsable(userId, data.categoryId);
+  }
 
   const updated = await prisma.transaction.update({
     where: { id },

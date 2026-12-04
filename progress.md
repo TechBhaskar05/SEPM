@@ -17,18 +17,18 @@ Mid-sem scope = Increments 1–4 below, at minimum. Everything past that is
 
 | #   | Increment                                               | Status      | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | --- | ------------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1   | Foundation (auth, skeleton, DB, deploy pipeline)        | In Progress | Design tokens, AppShell layout route, `components/common/` primitive set, Prisma schema + migration, the backend auth flow (register/login/me with tests), and the real frontend login/register pages with a persisted `authStore` and route protection are done; rate limiting, `TEST_DATABASE_URL` and deploy pipeline still open                                                                                                                                                                                                                                                                                                              |
-| 2   | Transactions (CRUD, idempotency)                        | Done        | CRUD + idempotent creation; unit and client tests pass, DB integration suite written but unrun. Budget increment is wired into create (see Budgets). Frontend creates, lists, filters, edits and deletes through the shared modal form                                                                                                                                                                                                                                                                                                                                                                                                           |
-| 3   | Budgets (utilization, concurrency-safe update)          | In Progress | Service, routes, controller, validator, the atomic increment and the pure threshold maths are done, and a transaction increments its budget inside the same `$transaction`. `BudgetsPage` with `BudgetCard`/`BudgetProgress`/`BudgetForm` is built and the alert chain is verified live against Neon. CRUD + concurrency integration tests are still unrun — blocked on `TEST_DATABASE_URL`                                                                                                                                                                                                                                                      |
-| 4   | Savings Goals                                           | In Progress | Backend service, CRUD routes/controller/validator and tests are done (`/api/savings-goals`, unit tests passing). `GoalsPage`/`GoalCard`/`GoalForm` are built with 45 component tests and a page integration suite; the DB-backed HTTP suite is written but unrun — blocked on `TEST_DATABASE_URL`                                                                                                                                                                                                                                                                                                                                                |
-| 5   | Dashboard                                               | In Progress | Aggregation endpoint (`GET /api/dashboard`) and the full dashboard UI (summary cards, category chart, recent list, skeleton loading) are done; unit + component tests pass and the endpoint was manually verified against 540 seeded rows, but the DB-backed HTTP suite is unrun — blocked on `TEST_DATABASE_URL`                                                                                                                                                                                                                                                                                                                                |
-| 6   | Subscriptions                                           | In Progress | Backend service, CRUD routes/controller/validator and the pure rollup/renewal maths are done at `/api/subscriptions`, with unit + client tests passing. `SubscriptionsPage`/`SubscriptionCard`/`SubscriptionForm` are built. The DB-backed HTTP suite is written but unrun — blocked on `TEST_DATABASE_URL`                                                                                                                                                                                                                                                                                                                                      |
+| 1   | Foundation (auth, skeleton, DB, deploy pipeline)        | In Progress | Design tokens, AppShell layout route, `components/common/` primitive set, Prisma schema + migration, the backend auth flow (register/login/me with tests), and the real frontend login/register pages with a persisted `authStore` and route protection are done, along with write/auth/AI rate limiting; a dedicated `TEST_DATABASE_URL` and the deploy pipeline remain open                                                                                                                                                                                                                                                                    |
+| 2   | Transactions (CRUD, idempotency)                        | Done        | CRUD + idempotent creation; unit, client and DB-backed integration suites pass, including idempotency replay and ownership checks. Budget increment is wired into create (see Budgets). Frontend creates, lists, filters, edits and deletes through the shared modal form                                                                                                                                                                                                                                                                                                                                                                        |
+| 3   | Budgets (utilization, concurrency-safe update)          | In Progress | Service, routes, controller, validator, the atomic increment and the pure threshold maths are done, and a transaction increments its budget inside the same `$transaction`. `BudgetsPage` with `BudgetCard`/`BudgetProgress`/`BudgetForm` is built and the alert chain is verified live against Neon. CRUD, concurrency and atomic-rollback integration tests pass. Known gap: editing or deleting a transaction does not yet reverse `Budget.spent`                                                                                                                                                                                             |
+| 4   | Savings Goals                                           | Done        | Backend service, CRUD routes/controller/validator and tests are done (`/api/savings-goals`, unit and DB-backed integration suites passing). `GoalsPage`/`GoalCard`/`GoalForm` are built with 45 component tests and a page integration suite                                                                                                                                                                                                                                                                                                                                                                                                     |
+| 5   | Dashboard                                               | Done        | Aggregation endpoint (`GET /api/dashboard`) and the full dashboard UI (summary cards, category chart, recent list, skeleton loading) are done; unit, component and DB-backed HTTP suites pass, and the endpoint was manually verified against 540 seeded rows                                                                                                                                                                                                                                                                                                                                                                                    |
+| 6   | Subscriptions                                           | Done        | Backend service, CRUD routes/controller/validator and the pure rollup/renewal maths are done at `/api/subscriptions`, with unit, client and DB-backed HTTP tests passing. `SubscriptionsPage`/`SubscriptionCard`/`SubscriptionForm` are built                                                                                                                                                                                                                                                                                                                                                                                                    |
 | 7   | Rule Engine                                             | Done        | Pure `ruleEngineService.evaluate`, FinancialRule CRUD under `/api/rule-engine/rules`, priority/reorder management, automatic categorization in transaction creation, and the ordered Rules page with drag/keyboard reorder, active toggle, edit/delete and the create/edit modal all in place; server and client suites pass                                                                                                                                                                                                                                                                                                                     |
-| 8   | Forecasting                                             | Done        | `forecastService.forecastNextPeriod` (SMA), `ForecastChart`, `GET /api/reports/forecast`, and the Reports page category picker are done; unit/helper/client suites pass, HTTP integration suite unrun                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| 9   | Anomaly Flagging                                        | Done        | Pure `anomalyService.detectAnomaly` (strict threshold comparison, default 2×) is wired into the forecast report as a nullable `anomaly` object, including an AI-written explanation and a dismissible per-session warning banner on Reports; unit suites pass, HTTP integration suite still unrun                                                                                                                                                                                                                                                                                                                                                |
+| 8   | Forecasting                                             | Done        | `forecastService.forecastNextPeriod` (SMA), `ForecastChart`, `GET /api/reports/forecast`, and the Reports page category picker are done; unit/helper/client and DB-backed HTTP suites pass                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| 9   | Anomaly Flagging                                        | Done        | Pure `anomalyService.detectAnomaly` (strict threshold comparison, default 2×) is wired into the forecast report as a nullable `anomaly` object, including an AI-written explanation and a dismissible per-session warning banner on Reports; unit and DB-backed HTTP suites pass                                                                                                                                                                                                                                                                                                                                                                 |
 | 10  | Reports                                                 | Done        | `GET /api/reports` serves monthly income/expense, category-wise spending, income vs expenditure, savings rate, budget utilization and yearly comparison from Prisma aggregates; `GET /api/reports/forecast` now accepts the selected month too. The Reports page is one cohesive tabbed card (month picker + comparison switch, shared chart grid/axis/tooltip/colour rules, BudgetProgress reuse, savings trend, forecast/anomaly tab). Server unit, client unit/component, build and the DB-backed report HTTP suite all pass. The Neon test run needed a longer hook timeout because the remote database can take several seconds per request |
 | 11  | AI Enhancements (categorization, summary, anomaly text) | Done        | `groqClient` + `aiService` implement category suggestions, monthly summary narrative and anomaly explanations with strict validation, timeouts and null fallbacks. Category suggestions are shown pre-save and never auto-applied; summaries render on Dashboard and anomaly explanations on Reports. Contract tests pass and a live Groq call returned `{"category":"Food & Dining","subcategory":"Delivery"}` for a lunch order                                                                                                                                                                                                                |
-| 12  | Hardening & Testing                                     | Not Started |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| 12  | Hardening & Testing                                     | Done        | Write/auth/AI rate limiting, shared category-ownership checks, Helmet header tests, a committed-secret scan, and the full server suite pass (330 unit + 116 integration tests; 195 client tests also pass). The concurrency suite uses a longer integration-only transaction timeout for remote Neon and still asserts exact totals. Existing dependency advisories from `npm audit` are tracked but not upgraded in this pass                                                                                                                                                                                                                   |
 | 13  | Deployment & Demo Prep                                  | Not Started |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 Status values: `Not Started`, `In Progress`, `Done`, `Blocked` (note why).
@@ -52,9 +52,10 @@ Status values: `Not Started`, `In Progress`, `Done`, `Blocked` (note why).
       verified live)
 - [x] `src/lib/prismaClient.js` — shared Prisma instance, imported by services
       only
-- [ ] `TEST_DATABASE_URL` set in `server/.env` — integration tests refuse to
-      run without it, so they cannot delete rows from the development
-      database. Do this before adding demo data
+- [ ] `TEST_DATABASE_URL` stored in `server/.env` — integration tests refuse to
+      run without it. The full suite was executed with the value supplied
+      inline for that process, against test-prefixed rows only; a dedicated
+      Neon branch is still recommended before adding demo data
 - [x] Demo seed script — `server/prisma/seedDemo.js` via
       `npm run db:seed:demo`. Resets the demo user's financial data and seeds
       categorized current/prior-month transactions, six budgets with matching
@@ -77,8 +78,8 @@ Status values: `Not Started`, `In Progress`, `Done`, `Blocked` (note why).
 - [x] Tests: auth integration test — register → login → `/me` against a real
       database; plus 12 unit tests for `authService` with Prisma and bcrypt
       mocked
-- [ ] Rate limiting on `/api/auth/*` (unbounded password guessing until this
-      lands)
+- [x] Rate limiting on `/api/auth/*` — 20 attempts per IP per 15 minutes,
+      applied before register/login run
 
 ### Layout / shell (design tokens + AppShell)
 
@@ -127,8 +128,8 @@ Status values: `Not Started`, `In Progress`, `Done`, `Blocked` (note why).
       responsive table/card rows, skeleton loading and empty states
 - [x] Category pickers load real UUIDs from `GET /api/categories` for both the
       filter bar and the form; no hardcoded placeholder ids remain
-- [x] Tests: idempotency unit suite and client form/page suites; the DB CRUD
-      integration suite is written but unrun
+- [x] Tests: idempotency unit suite, client form/page suites and the DB-backed
+      CRUD integration suite all pass
 - [x] Frontend edit and delete — the row edit action reuses `TransactionForm`
       in edit mode (PATCH) and delete removes the row
 - [x] AI category suggestion — `POST /api/transactions/suggest-category`
@@ -153,14 +154,14 @@ amount, client)`, a single `{ spent: { increment } }` statement, taking an
 - [x] Unit tests: 36 in `tests/unit/budgetService.test.js`, including that the
       increment never reads the budget first and never leaves the shared client
       when a `$transaction` handle is passed
-- [ ] Tests: concurrency test (N parallel requests, assert `spent` == sum) is
-      written in `tests/integration/budgetConcurrency.test.js` — 10 trials of 10
+- [x] Tests: concurrency test (N parallel requests, assert `spent` == sum) in
+      `tests/integration/budgetConcurrency.test.js` — 10 trials of 10
       simultaneous ₹100 expenses against one budget, each asserting
       `spent === 100000`, plus a row-scoped CHECK constraint that forces the
       budget update to fail and asserts the transaction row, the spend and the
-      idempotency key all roll back together. **Never executed**: no Docker or
-      local Postgres on this machine, and the Neon dev database is off limits
-      until a branch exists. Blocked on `TEST_DATABASE_URL`
+      idempotency key all roll back together. All 14 tests pass against Neon;
+      the integration config raises the Prisma transaction timeout because the
+      first cold trial can exceed the 20s production default
 - [ ] Frontend budget view
 - [x] Frontend budget view — `BudgetsPage` (1/2/3 column grid, dashed
       "New Budget" tile as the last grid item, `EmptyState` spanning the grid),
@@ -189,9 +190,8 @@ amount, client)`, a single `{ spent: { increment } }` statement, taking an
       `GET|PATCH|DELETE /api/savings-goals/:id`; every query is scoped by
       `userId`, and a foreign goal returns 404 rather than 403
 - [x] Tests: 50 unit tests in `tests/unit/goalService.test.js` (pure maths,
-      service CRUD, validator rules) — passing. The HTTP CRUD suite in
-      `tests/integration/goal.test.js` is written but unrun: no
-      `TEST_DATABASE_URL` on this machine
+      service CRUD, validator rules) and the HTTP CRUD suite in
+      `tests/integration/goal.test.js` — all passing
 - [x] Frontend goal view — `GoalsPage.jsx` is a vertical list of full-width
       `GoalCard`s, each with a circular progress ring, a muted `Due Mon YYYY`
       badge, `Saved ₹X of ₹Y`, and the monthly contribution highlighted in a
@@ -206,8 +206,7 @@ amount, client)`, a single `{ spent: { increment } }` statement, taking an
       ₹45,000/month (manual check matched); a past deadline showed the
       ₹1,50,000 remainder due now with no NaN; saving to target switched to the
       success state; light and dark both rendered with 112px rings, 343px cards
-      and no horizontal overflow. No database was available, so the HTTP
-      integration suite remains unrun
+      and no horizontal overflow. The HTTP integration suite now also passes
 
 ### Dashboard
 
@@ -238,11 +237,10 @@ amount, client)`, a single `{ spent: { increment } }` statement, taking an
 - [x] Loading uses skeleton summary cards, chart and rows, not a spinner
 - [x] `TransactionItem` gained a `compact` variant for the recent list
 - [x] Tests: dashboard service/unit suite (period boundaries, all-time vs
-      period totals, negative savings, category names/percentages, recent rows)
-      and client tests for `SummaryCard`, colour stability/tones, formatters,
-      `TransactionItem` badges and the page wiring — passing. The HTTP suite in
-      `tests/integration/dashboard.test.js` is written but unrun: no
-      `TEST_DATABASE_URL` on this machine
+      period totals, negative savings, category names/percentages, recent rows),
+      client tests for `SummaryCard`, colour stability/tones, formatters,
+      `TransactionItem` badges and page wiring, and the HTTP suite in
+      `tests/integration/dashboard.test.js` — all passing
 - [x] Verified against 540 seeded rows with a temporary scoped user (cleaned
       up afterwards): summary and category sums matched a manual JS sum
       exactly, recent rows matched the expected order, transfers were excluded
@@ -278,9 +276,8 @@ amount, client)`, a single `{ spent: { increment } }` statement, taking an
       states. The page test asserts the summary strip equals the pure mixed
       rollup; the card test pins the warning boundary (7 days warns, 8 does
       not); a theme-token test checks the amber pair in both light and dark
-- [ ] DB-backed HTTP integration suite is written
-      (`tests/integration/subscription.test.js`) but unrun — blocked on
-      `TEST_DATABASE_URL`
+- [x] DB-backed HTTP integration suite (`tests/integration/subscription.test.js`)
+      passes
 
 ### Rule Engine
 
@@ -446,9 +443,28 @@ lunch order for two, paid online")` returned `Food & Dining` /
 
 ### Hardening & Testing
 
-- [ ] Full test suite passing
-- [ ] Rate limiting on write + AI endpoints
-- [ ] Security review (no secrets committed, helmet configured, etc.)
+- [x] Full test suite passing — server 330 unit + 116 integration tests, plus
+      195 client tests; lint, format check and client build pass. The
+      concurrency suite is the only timing-sensitive file and required an
+      integration-only 60s Prisma transaction timeout against remote Neon.
+- [x] Coverage gaps closed — direct `categoryService` unit tests, category
+      route-group integration tests, and rule route-group integration tests
+      including CRUD, ownership, reorder and highest-priority matching through
+      transaction creation.
+- [x] Rate limiting on write + AI endpoints — 100 writes/IP/15 min and 30
+      AI calls/user/15 min; AI routes are dashboard, report forecast and
+      transaction category suggestion
+- [x] Security review — Helmet defaults covered by tests, every user-owned
+      id lookup is owner-scoped, transaction category attachment checks
+      ownership, and no `.env` or key material exists in current or historical
+      commits. `npm audit --omit=dev` still reports 8 high advisories in
+      existing dependencies; dependency upgrades are tracked separately.
+- [x] Live security verification (2026-12-04) — with two fresh users,
+      cross-user GET/PATCH/DELETE on a transaction, budget and goal all
+      returned `404 NOT_FOUND` with the id absent from the body, while the
+      owner still received `200`; the write limiter returned
+      `429 RATE_LIMITED`; curl against a running server showed the Helmet
+      headers; the secret scan found nothing; verification users were removed.
 
 ### Deployment
 
@@ -715,6 +731,18 @@ test:integration` runs the DB-backed suites and still refuses to start
   earlier fallback: automatic AI categorization made the ledger look
   user-authored when it was not. AI still never decides whether a request
   succeeds — every failure resolves to `suggestion: null` and renders no chip.
+
+- 2026-12-04 — Rate limiting is split by cost rather than one global bucket:
+  100 writes per IP per 15 minutes, 20 auth attempts per IP per 15 minutes,
+  and 30 AI calls per user per 15 minutes. The AI key is the authenticated
+  user id so shared IPs (a campus NAT, for example) do not share one AI
+  allowance; reads are skipped by the write limiter so loading a page never
+  consumes the mutation budget. The in-memory store is per process, which is
+  sufficient for the course deployment; a multi-instance deploy would need a
+  shared store. Category ownership is now one helper in `categoryService.js`,
+  used by budgets, rules and transaction create/update, and
+  `applyTransactionToBudget` takes `userId` so its atomic update is scoped to
+  the owner as well as the budget id.
 
 ## Open questions / decisions still needed
 

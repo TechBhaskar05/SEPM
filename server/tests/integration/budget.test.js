@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 
@@ -219,9 +220,15 @@ describe('budgets — CRUD over HTTP', () => {
 
   it('404s for an id that does not exist', async () => {
     const res = await request(app)
-      .get('/api/budgets/99999999-9999-9999-9999-999999999999')
+      .get(`/api/budgets/${randomUUID()}`)
       .set(auth());
     expect(res.status).toBe(404);
+  });
+
+  it('400s for a malformed id', async () => {
+    const res = await request(app).get('/api/budgets/not-a-uuid').set(auth());
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
 
   it('requires authentication', async () => {

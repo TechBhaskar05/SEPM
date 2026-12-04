@@ -26,6 +26,7 @@ vi.mock('../../src/lib/prismaClient.js', () => ({
     },
     category: {
       findFirst: vi.fn(),
+      findUnique: vi.fn(),
     },
     $transaction: vi.fn(),
   },
@@ -49,7 +50,7 @@ vi.mock('../../src/generated/prisma/index.js', () => ({
 const prisma = (await import('../../src/lib/prismaClient.js')).default;
 const { Prisma } = await import('../../src/generated/prisma/index.js');
 const { suggestCategory } = await import('../../src/services/aiService.js');
-const { createTransaction, suggestTransactionCategory } =
+const { createTransaction, suggestTransactionCategory, updateTransaction } =
   await import('../../src/services/transactionService.js');
 
 const USER_ID = '11111111-1111-1111-1111-111111111111';
@@ -96,6 +97,7 @@ beforeEach(() => {
   prisma.idempotencyKey.delete.mockResolvedValue({});
   prisma.financialRule.findMany.mockResolvedValue([]);
   prisma.category.findFirst.mockResolvedValue(null);
+  prisma.category.findUnique.mockResolvedValue(null);
   suggestCategory.mockResolvedValue(null);
 });
 
@@ -331,6 +333,10 @@ describe('createTransaction — rule engine categorization', () => {
 
   it('does not consult the rule engine when a category is provided', async () => {
     prisma.idempotencyKey.findUnique.mockResolvedValue(null);
+    prisma.category.findUnique.mockResolvedValue({
+      id: CATEGORY_ID,
+      userId: USER_ID,
+    });
     const tx = mockTransactionTx();
 
     await createTransaction(
@@ -344,6 +350,77 @@ describe('createTransaction — rule engine categorization', () => {
     const { data } = tx.transaction.create.mock.calls[0][0];
     expect(data.categoryId).toBe(CATEGORY_ID);
     expect(data.source).toBe('manual');
+  });
+
+  it('rejects a category owned by another user before creating a row', async () => {
+    prisma.idempotencyKey.findUnique.mockResolvedValue(null);
+    prisma.category.findUnique.mockResolvedValue({
+      id: CATEGORY_ID,
+      userId: '99999999-9999-9999-9999-999999999999',
+    });
+
+    await expect(
+      createTransaction(
+        USER_ID,
+        { ...DATA, type: 'income', categoryId: CATEGORY_ID },
+        KEY,
+      ),
+    ).rejects.toMatchObject({
+      name: 'ValidationError',
+      status: 400,
+      message: 'Category not found',
+    });
+
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+});
+
+describe('updateTransaction — category ownership', () => {
+  const TRANSACTION_ID = '22222222-2222-2222-2222-222222222222';
+  const CATEGORY_ID = '33333333-3333-3333-3333-333333333333';
+
+  it('rejects a category owned by another user before updating', async () => {
+    prisma.transaction.findFirst.mockResolvedValue({
+      id: TRANSACTION_ID,
+      userId: USER_ID,
+    });
+    prisma.category.findUnique.mockResolvedValue({
+      id: CATEGORY_ID,
+      userId: '99999999-9999-9999-9999-999999999999',
+    });
+
+    await expect(
+      updateTransaction(USER_ID, TRANSACTION_ID, { categoryId: CATEGORY_ID }),
+    ).rejects.toMatchObject({
+      name: 'ValidationError',
+      status: 400,
+      message: 'Category not found',
+    });
+
+    expect(prisma.transaction.update).not.toHaveBeenCalled();
+  });
+
+  it('allows clearing the category without a category lookup', async () => {
+    prisma.transaction.findFirst.mockResolvedValue({
+      id: TRANSACTION_ID,
+      userId: USER_ID,
+    });
+    prisma.transaction.update.mockResolvedValue({
+      ...CREATED_ROW,
+      id: TRANSACTION_ID,
+      categoryId: null,
+      category: null,
+    });
+
+    await updateTransaction(USER_ID, TRANSACTION_ID, { categoryId: null });
+
+    expect(prisma.category.findUnique).not.toHaveBeenCalled();
+    expect(prisma.transaction.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: TRANSACTION_ID },
+        data: { categoryId: null },
+      }),
+    );
   });
 });
 

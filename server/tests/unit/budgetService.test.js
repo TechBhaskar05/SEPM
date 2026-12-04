@@ -166,15 +166,15 @@ beforeEach(() => {
 });
 
 describe('applyTransactionToBudget — atomic increment', () => {
-  it('uses a single { increment } update, never read-then-write', async () => {
+  it('uses one owner-scoped { increment } update, never read-then-write', async () => {
     prisma.budget.update.mockResolvedValue(budgetRow({ spent: 12500 }));
 
-    await applyTransactionToBudget(BUDGET_ID, 12500);
+    await applyTransactionToBudget(USER_ID, BUDGET_ID, 12500);
 
     expect(prisma.budget.update).toHaveBeenCalledTimes(1);
     expect(prisma.budget.update).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: BUDGET_ID },
+        where: { id: BUDGET_ID, userId: USER_ID },
         data: { spent: { increment: 12500 } },
       }),
     );
@@ -185,7 +185,7 @@ describe('applyTransactionToBudget — atomic increment', () => {
     // must stay unused by the increment path.
     prisma.budget.update.mockResolvedValue(budgetRow({ spent: 12500 }));
 
-    await applyTransactionToBudget(BUDGET_ID, 12500);
+    await applyTransactionToBudget(USER_ID, BUDGET_ID, 12500);
 
     expect(prisma.budget.findFirst).not.toHaveBeenCalled();
     expect(prisma.budget.findUnique).not.toHaveBeenCalled();
@@ -194,7 +194,7 @@ describe('applyTransactionToBudget — atomic increment', () => {
   it('keeps the amount as integer paise', async () => {
     prisma.budget.update.mockResolvedValue(budgetRow({ spent: 1 }));
 
-    await applyTransactionToBudget(BUDGET_ID, 1);
+    await applyTransactionToBudget(USER_ID, BUDGET_ID, 1);
 
     const { data } = prisma.budget.update.mock.calls[0][0];
     expect(data.spent.increment).toBe(1);
@@ -209,7 +209,7 @@ describe('applyTransactionToBudget — atomic increment', () => {
         update: vi.fn().mockResolvedValue(budgetRow({ spent: 500 })),
       },
     };
-    await applyTransactionToBudget(BUDGET_ID, 500, tx);
+    await applyTransactionToBudget(USER_ID, BUDGET_ID, 500, tx);
 
     expect(tx.budget.update).toHaveBeenCalledTimes(1);
     // The shared client is untouched when a handle is passed in.
@@ -219,7 +219,7 @@ describe('applyTransactionToBudget — atomic increment', () => {
   it('returns the updated budget with utilization attached', async () => {
     prisma.budget.update.mockResolvedValue(budgetRow({ spent: 80000 }));
 
-    const result = await applyTransactionToBudget(BUDGET_ID, 80000);
+    const result = await applyTransactionToBudget(USER_ID, BUDGET_ID, 80000);
 
     expect(result.spent).toBe(80000);
     expect(result.utilization).toBe(0.8);
@@ -232,7 +232,7 @@ describe('applyTransactionToBudget — atomic increment', () => {
   it('reports no alert before the first threshold', async () => {
     prisma.budget.update.mockResolvedValue(budgetRow({ spent: 20000 }));
 
-    const result = await applyTransactionToBudget(BUDGET_ID, 20000);
+    const result = await applyTransactionToBudget(USER_ID, BUDGET_ID, 20000);
 
     expect(result.thresholdLevel).toBe('ok');
     expect(result.alerts).toEqual([]);
@@ -240,17 +240,19 @@ describe('applyTransactionToBudget — atomic increment', () => {
 
   it('rejects a non-integer amount before touching the database', async () => {
     await expect(
-      applyTransactionToBudget(BUDGET_ID, 12.5),
+      applyTransactionToBudget(USER_ID, BUDGET_ID, 12.5),
     ).rejects.toMatchObject({ name: 'ValidationError', status: 400 });
     expect(prisma.budget.update).not.toHaveBeenCalled();
   });
 
   it('rejects a non-positive amount — a budget only ever goes up', async () => {
-    await expect(applyTransactionToBudget(BUDGET_ID, 0)).rejects.toMatchObject({
+    await expect(
+      applyTransactionToBudget(USER_ID, BUDGET_ID, 0),
+    ).rejects.toMatchObject({
       name: 'ValidationError',
     });
     await expect(
-      applyTransactionToBudget(BUDGET_ID, -100),
+      applyTransactionToBudget(USER_ID, BUDGET_ID, -100),
     ).rejects.toMatchObject({ name: 'ValidationError' });
     expect(prisma.budget.update).not.toHaveBeenCalled();
   });
@@ -261,7 +263,7 @@ describe('applyTransactionToBudget — atomic increment', () => {
     );
 
     await expect(
-      applyTransactionToBudget(BUDGET_ID, 100),
+      applyTransactionToBudget(USER_ID, BUDGET_ID, 100),
     ).rejects.toMatchObject({ name: 'NotFoundError', status: 404 });
   });
 
@@ -272,9 +274,9 @@ describe('applyTransactionToBudget — atomic increment', () => {
       }),
     );
 
-    await expect(applyTransactionToBudget(BUDGET_ID, 100)).rejects.toThrow(
-      'connection lost',
-    );
+    await expect(
+      applyTransactionToBudget(USER_ID, BUDGET_ID, 100),
+    ).rejects.toThrow('connection lost');
   });
 });
 
