@@ -1,4 +1,4 @@
-import { api } from './httpClient.js';
+import { api, toApiError } from './httpClient.js';
 
 /**
  * Client wrapper for the transaction endpoints.
@@ -32,6 +32,22 @@ export async function createTransaction(payload, idempotencyKey) {
     headers: { 'Idempotency-Key': idempotencyKey },
   });
   return data.transaction;
+}
+
+/**
+ * Asks the server for a pre-save category suggestion.
+ *
+ * The server checks rules first and only calls AI when none match, so a rule
+ * category never appears as an AI chip. Any AI failure comes back as
+ * `{ suggestion: null }`, and the form renders no chip.
+ */
+export async function suggestTransactionCategory(payload) {
+  try {
+    const { data } = await api.post('/transactions/suggest-category', payload);
+    return data.suggestion ?? null;
+  } catch (error) {
+    throw toApiError(error);
+  }
 }
 
 export async function updateTransaction(id, payload) {

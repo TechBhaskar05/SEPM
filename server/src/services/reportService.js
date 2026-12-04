@@ -71,7 +71,7 @@ export function trailingPeriods(endPeriod, count) {
  * @param {number} [options.months]  History length ending at `period`.
  * @param {string} [options.period]  End period, "YYYY-MM"; defaults to the
  *   current UTC month.
- * @returns {Promise<object>} `{ category, period, history, forecast }`.
+ * @returns {Promise<object>} `{ category, period, history, forecast, anomaly }`.
  * @throws {NotFoundError} if the category is not the user's or a system one.
  */
 export async function getCategoryForecast(

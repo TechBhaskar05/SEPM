@@ -3,6 +3,7 @@ import {
   createTransactionSchema,
   idParamSchema,
   listTransactionsSchema,
+  suggestCategorySchema,
   updateTransactionSchema,
 } from '../validators/transactionValidator.js';
 
@@ -16,6 +17,16 @@ export async function create(req, res) {
   // A replayed request gets its ORIGINAL stored status code, not a fresh 201
   // — conventions.md: "return the stored response with the same status code".
   res.status(statusCode).json({ transaction });
+}
+
+export async function suggestCategory(req, res) {
+  const data = suggestCategorySchema.parse(req.body);
+  const result = await transactionService.suggestTransactionCategory(
+    req.user.id,
+    data,
+  );
+
+  res.json(result);
 }
 
 export async function list(req, res) {

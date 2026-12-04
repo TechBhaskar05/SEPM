@@ -9,6 +9,8 @@ const router = Router();
 router.use(authMiddleware);
 
 router.post('/', transactionController.create);
+// Before `/:id` so the literal segment is not treated as an id.
+router.post('/suggest-category', transactionController.suggestCategory);
 router.get('/', transactionController.list);
 router.get('/:id', transactionController.getOne);
 router.patch('/:id', transactionController.update);

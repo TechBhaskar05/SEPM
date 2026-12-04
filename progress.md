@@ -15,21 +15,21 @@ Mid-sem scope = Increments 1–4 below, at minimum. Everything past that is
 
 ## Increment status
 
-| #   | Increment                                               | Status      | Notes                                                                                                                                                                                                                                                                                                                                                                                       |
-| --- | ------------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Foundation (auth, skeleton, DB, deploy pipeline)        | In Progress | Design tokens, AppShell layout route, `components/common/` primitive set, Prisma schema + migration, the backend auth flow (register/login/me with tests), and the real frontend login/register pages with a persisted `authStore` and route protection are done; rate limiting, `TEST_DATABASE_URL` and deploy pipeline still open                                                         |
-| 2   | Transactions (CRUD, idempotency)                        | Done        | CRUD + idempotent creation; unit and client tests pass, DB integration suite written but unrun. Budget increment is wired into create (see Budgets). Frontend creates, lists, filters, edits and deletes through the shared modal form                                                                                                                                                      |
-| 3   | Budgets (utilization, concurrency-safe update)          | In Progress | Service, routes, controller, validator, the atomic increment and the pure threshold maths are done, and a transaction increments its budget inside the same `$transaction`. `BudgetsPage` with `BudgetCard`/`BudgetProgress`/`BudgetForm` is built and the alert chain is verified live against Neon. CRUD + concurrency integration tests are still unrun — blocked on `TEST_DATABASE_URL` |
-| 4   | Savings Goals                                           | In Progress | Backend service, CRUD routes/controller/validator and tests are done (`/api/savings-goals`, unit tests passing). `GoalsPage`/`GoalCard`/`GoalForm` are built with 45 component tests and a page integration suite; the DB-backed HTTP suite is written but unrun — blocked on `TEST_DATABASE_URL`                                                                                           |
-| 5   | Dashboard                                               | In Progress | Aggregation endpoint (`GET /api/dashboard`) and the full dashboard UI (summary cards, category chart, recent list, skeleton loading) are done; unit + component tests pass and the endpoint was manually verified against 540 seeded rows, but the DB-backed HTTP suite is unrun — blocked on `TEST_DATABASE_URL`                                                                           |
-| 6   | Subscriptions                                           | In Progress | Backend service, CRUD routes/controller/validator and the pure rollup/renewal maths are done at `/api/subscriptions`, with unit + client tests passing. `SubscriptionsPage`/`SubscriptionCard`/`SubscriptionForm` are built. The DB-backed HTTP suite is written but unrun — blocked on `TEST_DATABASE_URL`                                                                                 |
-| 7   | Rule Engine                                             | Done        | Pure `ruleEngineService.evaluate`, FinancialRule CRUD under `/api/rule-engine/rules`, priority/reorder management, automatic categorization in transaction creation, and the ordered Rules page with drag/keyboard reorder, active toggle, edit/delete and the create/edit modal all in place; server and client suites pass                                                                |
-| 8   | Forecasting                                             | In Progress | `forecastService.forecastNextPeriod` (SMA) and `ForecastChart` are done with unit/helper tests; the report endpoint is wired at `GET /api/reports/forecast`. No Reports page yet, and the HTTP integration suite is unrun                                                                                                                                                                   |
-| 9   | Anomaly Flagging                                        | Done        | Pure `anomalyService.detectAnomaly` (strict threshold comparison, default 2×) is wired into the forecast report as a nullable `anomaly` object, including an AI-written explanation when flagged; unit suites pass, HTTP integration suite still unrun                                                                                                                                      |
-| 10  | Reports                                                 | In Progress | Category spend forecast report endpoint (`GET /api/reports/forecast`) is built, now including anomaly flag/explanation; the other report types and the Reports page are still open                                                                                                                                                                                                          |
-| 11  | AI Enhancements (categorization, summary, anomaly text) | Done        | `groqClient` + `aiService` implement category suggestions, monthly summary narrative and anomaly explanations with strict validation, timeouts and null fallbacks; all three are wired into transactions/dashboard/reports. Contract tests pass and a live Groq call returned `{"category":"Food & Dining","subcategory":"Delivery"}` for a lunch order                                     |
-| 12  | Hardening & Testing                                     | Not Started |                                                                                                                                                                                                                                                                                                                                                                                             |
-| 13  | Deployment & Demo Prep                                  | Not Started |                                                                                                                                                                                                                                                                                                                                                                                             |
+| #   | Increment                                               | Status      | Notes                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| --- | ------------------------------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Foundation (auth, skeleton, DB, deploy pipeline)        | In Progress | Design tokens, AppShell layout route, `components/common/` primitive set, Prisma schema + migration, the backend auth flow (register/login/me with tests), and the real frontend login/register pages with a persisted `authStore` and route protection are done; rate limiting, `TEST_DATABASE_URL` and deploy pipeline still open                                                                                               |
+| 2   | Transactions (CRUD, idempotency)                        | Done        | CRUD + idempotent creation; unit and client tests pass, DB integration suite written but unrun. Budget increment is wired into create (see Budgets). Frontend creates, lists, filters, edits and deletes through the shared modal form                                                                                                                                                                                            |
+| 3   | Budgets (utilization, concurrency-safe update)          | In Progress | Service, routes, controller, validator, the atomic increment and the pure threshold maths are done, and a transaction increments its budget inside the same `$transaction`. `BudgetsPage` with `BudgetCard`/`BudgetProgress`/`BudgetForm` is built and the alert chain is verified live against Neon. CRUD + concurrency integration tests are still unrun — blocked on `TEST_DATABASE_URL`                                       |
+| 4   | Savings Goals                                           | In Progress | Backend service, CRUD routes/controller/validator and tests are done (`/api/savings-goals`, unit tests passing). `GoalsPage`/`GoalCard`/`GoalForm` are built with 45 component tests and a page integration suite; the DB-backed HTTP suite is written but unrun — blocked on `TEST_DATABASE_URL`                                                                                                                                 |
+| 5   | Dashboard                                               | In Progress | Aggregation endpoint (`GET /api/dashboard`) and the full dashboard UI (summary cards, category chart, recent list, skeleton loading) are done; unit + component tests pass and the endpoint was manually verified against 540 seeded rows, but the DB-backed HTTP suite is unrun — blocked on `TEST_DATABASE_URL`                                                                                                                 |
+| 6   | Subscriptions                                           | In Progress | Backend service, CRUD routes/controller/validator and the pure rollup/renewal maths are done at `/api/subscriptions`, with unit + client tests passing. `SubscriptionsPage`/`SubscriptionCard`/`SubscriptionForm` are built. The DB-backed HTTP suite is written but unrun — blocked on `TEST_DATABASE_URL`                                                                                                                       |
+| 7   | Rule Engine                                             | Done        | Pure `ruleEngineService.evaluate`, FinancialRule CRUD under `/api/rule-engine/rules`, priority/reorder management, automatic categorization in transaction creation, and the ordered Rules page with drag/keyboard reorder, active toggle, edit/delete and the create/edit modal all in place; server and client suites pass                                                                                                      |
+| 8   | Forecasting                                             | Done        | `forecastService.forecastNextPeriod` (SMA), `ForecastChart`, `GET /api/reports/forecast`, and the Reports page category picker are done; unit/helper/client suites pass, HTTP integration suite unrun                                                                                                                                                                                                                             |
+| 9   | Anomaly Flagging                                        | Done        | Pure `anomalyService.detectAnomaly` (strict threshold comparison, default 2×) is wired into the forecast report as a nullable `anomaly` object, including an AI-written explanation and a dismissible per-session warning banner on Reports; unit suites pass, HTTP integration suite still unrun                                                                                                                                 |
+| 10  | Reports                                                 | In Progress | Category spend forecast report endpoint and Reports page are built, including anomaly flag/explanation; the other report types are still open                                                                                                                                                                                                                                                                                     |
+| 11  | AI Enhancements (categorization, summary, anomaly text) | Done        | `groqClient` + `aiService` implement category suggestions, monthly summary narrative and anomaly explanations with strict validation, timeouts and null fallbacks. Category suggestions are shown pre-save and never auto-applied; summaries render on Dashboard and anomaly explanations on Reports. Contract tests pass and a live Groq call returned `{"category":"Food & Dining","subcategory":"Delivery"}` for a lunch order |
+| 12  | Hardening & Testing                                     | Not Started |                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| 13  | Deployment & Demo Prep                                  | Not Started |                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
 Status values: `Not Started`, `In Progress`, `Done`, `Blocked` (note why).
 
@@ -131,6 +131,11 @@ Status values: `Not Started`, `In Progress`, `Done`, `Blocked` (note why).
       integration suite is written but unrun
 - [x] Frontend edit and delete — the row edit action reuses `TransactionForm`
       in edit mode (PATCH) and delete removes the row
+- [x] AI category suggestion — `POST /api/transactions/suggest-category`
+      checks rules first and calls AI only when none match. The form shows an
+      indigo "AI suggests: …" chip with accept/dismiss icon-buttons after the
+      description blurs; nothing is applied until the checkmark is clicked,
+      and a failed suggestion simply renders no chip
 
 ### Budgets
 
@@ -357,10 +362,13 @@ historicalAverage, threshold = 2)`; no AI, Prisma, clock or network
 
 - [x] Category spend forecast report — `reportService.getCategoryForecast`,
       `GET /api/reports/forecast`, and the client `ForecastChart`
+- [x] Frontend Reports page — category picker, forecast chart, loading/empty
+      states, and the anomaly banner below. The banner uses warning-amber
+      tokens, reads the AI explanation, and dismissal is stored per anomaly
+      fingerprint in sessionStorage
 - [ ] `reportService` (remaining report types: monthly income/expense,
       category-wise spending, income vs. expenditure, savings rate, budget
       utilization, yearly comparison)
-- [ ] Frontend Reports page — only the forecast chart component exists so far
 
 ### AI Enhancements
 
@@ -368,31 +376,49 @@ historicalAverage, threshold = 2)`; no AI, Prisma, clock or network
       `lib/groqClient.js` (native `fetch`, `GROQ_API_KEY`, `GROQ_MODEL`,
       `GROQ_TIMEOUT_MS`, abort-on-timeout, `GroqClientError`); prompts and
       parsing live only in `aiService.js`
-- [x] Categorization suggestion + fallback — `suggestCategory` asks for strict
-      `{category, subcategory}` JSON, validates it with Zod, and
-      `transactionService` maps the name onto an existing user/system category
-      after the rule engine misses; unmatched/failed suggestions stay
-      uncategorised
-- [x] Summary narrative endpoint + fallback — `dashboardService` calls
+- [x] Categorization suggestion — `suggestCategory` asks for strict
+      `{category, subcategory}` JSON and validates it with Zod;
+      `suggestTransactionCategory` checks rules first, maps the AI name onto an
+      existing user/system category and returns only a candidate. The form
+      shows it as an indigo chip and never applies it without the explicit
+      accept button
+- [x] Summary narrative + UI — `dashboardService` calls
       `generateMonthlySummary` over already-calculated totals and always
-      returns the nullable `aiSummary` slot (empty ledgers skip the call)
-- [x] Anomaly explanation endpoint + fallback — `reportService` calls
-      `explainAnomaly` only after the deterministic threshold fires and never
-      lets it change the report status
+      returns the nullable `aiSummary` slot. `AiSummaryCallout` renders the
+      info-tinted box, sparkle and small muted `AI-generated` label only when
+      text exists (empty ledgers skip the call)
+- [x] Anomaly explanation + UI — `reportService` calls `explainAnomaly` only
+      after the deterministic threshold fires. The Reports page renders an
+      `AnomalyAlert` with warning-amber tokens, warning icon and
+      `AI-generated` label only when the explanation exists; the X stores the
+      anomaly fingerprint in sessionStorage so the same anomaly stays hidden
+      until a genuinely new one arrives
 - [x] Tests: `tests/unit/groqClient.test.js` covers request shape, missing key,
       HTTP failure, key redaction, empty content and timeout;
       `tests/unit/aiService.contract.test.js` covers success,
       malformed/non-JSON and simulated timeout for all three functions and
       asserts every failure resolves to null rather than throwing.
-      `tests/unit/transactionService.test.js` asserts creation still returns
-      201 when `suggestCategory` rejects. Service suites mock `aiService`;
-      integration suites mock it so no test can reach Groq
+      `tests/unit/transactionService.test.js` covers the rule-first suggestion
+      path and all-null failure modes. Client suites cover accept/dismiss,
+      absent suggestions, the Dashboard callout and Reports anomaly dismissal.
+      Service suites mock `aiService`; integration suites mock it so no test can
+      reach Groq
+- [x] Browser-verified null and live AI states in both themes — temporarily
+      stubbing all three `aiService` functions to return null removed the
+      Dashboard callout, Reports banner and suggestion chip with no empty
+      placeholders, horizontal overflow, console errors or failed requests.
+      Restoring the real Groq calls rendered all three with the
+      `AI-generated` label visible; measured contrast was 7.07/5.73:1
+      (Dashboard), 4.84/6.29:1 (Reports) and 7.90/7.34:1 (chip) in light/dark.
+      Submitting the suggestion state before acceptance sent
+      `categoryId: null, source: "manual"`; only clicking accept set
+      `categoryId` to the suggested UUID and `source: "ai"`
 - [x] Key handling check — only `server/src/lib/groqClient.js` reads
       `GROQ_API_KEY`; no client source references it, the transport redacts it
       from upstream error text, AI warnings carry only messages, and the
       transaction response/idempotency body never contains it
 - [x] Live Groq smoke test with a real key — `suggestCategory("Swiggy
-    lunch order for two, paid online")` returned `Food & Dining` /
+lunch order for two, paid online")` returned `Food & Dining` /
       `Delivery` using the default `qwen/qwen3.8-27b` model. The previous
       `llama-3.1-8b-instant` default returned 404 for this account, so the
       default was updated; the key itself was never printed
@@ -659,6 +685,15 @@ test:integration` runs the DB-backed suites and still refuses to start
   create and edit share one form instead of a second copy. The 2026-10-16 note
   about a placeholder `/login` and demo sign-in is superseded: the real
   `LoginPage`/`RegisterPage` and `authStore` are in place.
+
+- 2026-12-04 — AI category suggestions are now a pre-save interaction, not a
+  silent write during transaction creation. `POST
+/api/transactions/suggest-category` returns `{ suggestion }` only after the
+  rule engine misses; the form shows an indigo chip and writes the category
+  only when the checkmark is clicked. This is deliberately stricter than the
+  earlier fallback: automatic AI categorization made the ledger look
+  user-authored when it was not. AI still never decides whether a request
+  succeeds — every failure resolves to `suggestion: null` and renders no chip.
 
 ## Open questions / decisions still needed
 

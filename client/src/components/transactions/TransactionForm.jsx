@@ -1,12 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeftRight, ArrowDownLeft, ArrowUpRight } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  ArrowDownLeft,
+  ArrowUpRight,
+  Check,
+  Sparkles,
+  X,
+} from 'lucide-react';
 
+import Badge from '../common/Badge.jsx';
 import Button from '../common/Button.jsx';
 import Input from '../common/Input.jsx';
 import Select from '../common/Select.jsx';
 import {
   createTransaction,
   newIdempotencyKey,
+  suggestTransactionCategory,
   updateTransaction,
 } from '../../services/transactionService.js';
 import {
@@ -79,6 +88,10 @@ export default function TransactionForm({
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
+  const [suggestion, setSuggestion] = useState(null);
+  const [dismissedFor, setDismissedFor] = useState(null);
+  const [acceptedSuggestion, setAcceptedSuggestion] = useState(false);
+  const suggestionRequest = useRef(0);
 
   const categoryOptions = useMemo(() => {
     const options = [
@@ -101,8 +114,20 @@ export default function TransactionForm({
       });
     }
 
+    // The suggestion always references an existing category, but the list may
+    // still be loading. Keep its option selectable until the list catches up.
+    if (
+      suggestion &&
+      !options.some((option) => option.value === suggestion.categoryId)
+    ) {
+      options.push({
+        value: suggestion.categoryId,
+        label: suggestion.categoryName,
+      });
+    }
+
     return options;
-  }, [categories, transaction]);
+  }, [categories, transaction, suggestion]);
 
   // One key per open/submit cycle. Held in a ref rather than state so a retry
   // reuses it (that is the point of the header) while reopening the modal
@@ -113,9 +138,74 @@ export default function TransactionForm({
     idempotencyKey.current = newIdempotencyKey();
   }, []);
 
+  useEffect(
+    () => () => {
+      suggestionRequest.current += 1;
+    },
+    [],
+  );
+
   function setField(name, value) {
+    // Any edit that can change the suggested category invalidates the chip and
+    // any in-flight request, so a stale suggestion can never reappear.
+    if (['amount', 'description', 'type', 'categoryId'].includes(name)) {
+      suggestionRequest.current += 1;
+      setSuggestion(null);
+    }
+    if (name === 'description') setDismissedFor(null);
+    if (name === 'type' || name === 'categoryId') {
+      setAcceptedSuggestion(false);
+    }
+
     setValues((prev) => ({ ...prev, [name]: value }));
     setErrors((prev) => (prev[name] ? { ...prev, [name]: undefined } : prev));
+  }
+
+  async function handleDescriptionBlur() {
+    const description = values.description.trim();
+    const amount = rupeesToPaise(values.amount);
+
+    if (
+      !description ||
+      !amount ||
+      values.categoryId ||
+      values.type === 'transfer' ||
+      dismissedFor === description
+    ) {
+      return;
+    }
+
+    const requestId = ++suggestionRequest.current;
+
+    try {
+      const result = await suggestTransactionCategory({
+        description,
+        amount,
+        type: values.type,
+      });
+      if (requestId !== suggestionRequest.current) return;
+      setSuggestion(result);
+    } catch {
+      // AI is additive: a failed suggestion is simply no chip.
+      if (requestId === suggestionRequest.current) setSuggestion(null);
+    }
+  }
+
+  function acceptSuggestion() {
+    if (!suggestion) return;
+
+    setValues((prev) => ({ ...prev, categoryId: suggestion.categoryId }));
+    setErrors((prev) => ({ ...prev, categoryId: undefined }));
+    setAcceptedSuggestion(true);
+    setSuggestion(null);
+    suggestionRequest.current += 1;
+  }
+
+  function dismissSuggestion() {
+    setDismissedFor(values.description.trim());
+    setAcceptedSuggestion(false);
+    setSuggestion(null);
+    suggestionRequest.current += 1;
   }
 
   function validate() {
@@ -163,7 +253,10 @@ export default function TransactionForm({
       const saved = editing
         ? await updateTransaction(transaction.id, payload)
         : await createTransaction(
-            { ...payload, source: 'manual' },
+            {
+              ...payload,
+              source: acceptedSuggestion ? 'ai' : 'manual',
+            },
             idempotencyKey.current,
           );
 
@@ -235,18 +328,54 @@ export default function TransactionForm({
         </div>
       </fieldset>
 
-      <Select
-        label="Category"
-        options={categoryOptions}
-        value={values.categoryId}
-        onChange={(event) => setField('categoryId', event.target.value)}
-      />
+      <div>
+        <Select
+          label="Category"
+          options={categoryOptions}
+          value={values.categoryId}
+          onChange={(event) => setField('categoryId', event.target.value)}
+        />
+
+        {suggestion && (
+          <div
+            className="mt-2 flex flex-wrap items-center gap-1.5"
+            aria-live="polite"
+          >
+            <Badge tone="info" size="sm" icon={Sparkles}>
+              AI suggests: {suggestion.categoryName}
+            </Badge>
+            <span className="text-[11px] font-medium uppercase tracking-wide text-info-on-subtle">
+              AI-generated
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              iconOnly
+              icon={Check}
+              aria-label={`Accept AI suggestion: ${suggestion.categoryName}`}
+              title="Accept suggestion"
+              onClick={acceptSuggestion}
+              className="text-info-on-subtle enabled:hover:bg-info-subtle"
+            />
+            <Button
+              variant="ghost"
+              size="sm"
+              iconOnly
+              icon={X}
+              aria-label="Dismiss AI category suggestion"
+              title="Pick manually"
+              onClick={dismissSuggestion}
+            />
+          </div>
+        )}
+      </div>
 
       <Input
         label="Description"
         placeholder="What was this for?"
         value={values.description}
         onChange={(event) => setField('description', event.target.value)}
+        onBlur={handleDescriptionBlur}
         error={errors.description}
         maxLength={200}
       />

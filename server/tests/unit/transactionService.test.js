@@ -49,7 +49,7 @@ vi.mock('../../src/generated/prisma/index.js', () => ({
 const prisma = (await import('../../src/lib/prismaClient.js')).default;
 const { Prisma } = await import('../../src/generated/prisma/index.js');
 const { suggestCategory } = await import('../../src/services/aiService.js');
-const { createTransaction } =
+const { createTransaction, suggestTransactionCategory } =
   await import('../../src/services/transactionService.js');
 
 const USER_ID = '11111111-1111-1111-1111-111111111111';
@@ -323,7 +323,7 @@ describe('createTransaction — rule engine categorization', () => {
 
     await createTransaction(USER_ID, DATA, KEY);
 
-    expect(suggestCategory).toHaveBeenCalledTimes(1);
+    expect(suggestCategory).not.toHaveBeenCalled();
     const { data } = tx.transaction.create.mock.calls[0][0];
     expect(data.categoryId).toBeNull();
     expect(data.source).toBe('manual');
@@ -347,29 +347,27 @@ describe('createTransaction — rule engine categorization', () => {
   });
 });
 
-describe('createTransaction — AI categorization fallback', () => {
+describe('suggestTransactionCategory', () => {
   const CATEGORY_ID = '33333333-3333-3333-3333-333333333333';
+  const RULE_ID = '44444444-4444-4444-4444-444444444444';
 
-  it('maps an AI category name to an existing category and marks source ai', async () => {
-    prisma.idempotencyKey.findUnique.mockResolvedValue(null);
+  it('returns the mapped AI suggestion when no rule matches', async () => {
     suggestCategory.mockResolvedValue({
       category: 'Food & Dining',
       subcategory: 'Restaurant',
     });
-    prisma.category.findFirst.mockResolvedValue({ id: CATEGORY_ID });
-    const tx = mockTransactionTx({
-      budget: { findUnique: vi.fn().mockResolvedValue(null), update: vi.fn() },
-      transaction: {
-        create: vi.fn().mockResolvedValue({
-          ...CREATED_ROW,
-          categoryId: CATEGORY_ID,
-          source: 'ai',
-          category: { id: CATEGORY_ID, name: 'Food & Dining' },
-        }),
-      },
+    prisma.category.findFirst.mockResolvedValue({
+      id: CATEGORY_ID,
+      name: 'Food & Dining',
     });
 
-    await createTransaction(USER_ID, DATA, KEY);
+    await expect(suggestTransactionCategory(USER_ID, DATA)).resolves.toEqual({
+      suggestion: {
+        categoryId: CATEGORY_ID,
+        categoryName: 'Food & Dining',
+        subcategory: 'Restaurant',
+      },
+    });
 
     expect(suggestCategory).toHaveBeenCalledWith(
       expect.stringContaining('Zoya Textiles'),
@@ -379,58 +377,63 @@ describe('createTransaction — AI categorization fallback', () => {
         OR: [{ userId: USER_ID }, { userId: null }],
         name: { equals: 'Food & Dining', mode: 'insensitive' },
       },
-      select: { id: true },
+      select: { id: true, name: true },
     });
-    const { data } = tx.transaction.create.mock.calls[0][0];
-    expect(data.categoryId).toBe(CATEGORY_ID);
-    expect(data.source).toBe('ai');
   });
 
-  it('still returns 201 when suggestCategory rejects', async () => {
-    const SECRET = 'contract-secret-groq-key';
-    const originalKey = process.env.GROQ_API_KEY;
-    process.env.GROQ_API_KEY = SECRET;
+  it('returns no suggestion and does not call AI when a rule matches', async () => {
+    prisma.financialRule.findMany.mockResolvedValue([
+      {
+        id: RULE_ID,
+        userId: USER_ID,
+        priority: 0,
+        conditionType: 'description_contains',
+        conditionValue: 'zoya',
+        actionCategoryId: CATEGORY_ID,
+        isActive: true,
+      },
+    ]);
+
+    await expect(suggestTransactionCategory(USER_ID, DATA)).resolves.toEqual({
+      suggestion: null,
+    });
+    expect(suggestCategory).not.toHaveBeenCalled();
+  });
+
+  it('returns no suggestion when AI is unavailable', async () => {
+    suggestCategory.mockResolvedValue(null);
+
+    await expect(suggestTransactionCategory(USER_ID, DATA)).resolves.toEqual({
+      suggestion: null,
+    });
+    expect(prisma.category.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('returns no suggestion and does not throw when AI rejects', async () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    suggestCategory.mockRejectedValue(new Error('Groq request timed out'));
 
     try {
-      prisma.idempotencyKey.findUnique.mockResolvedValue(null);
-      suggestCategory.mockRejectedValue(new Error('Groq request timed out'));
-      const tx = mockTransactionTx();
-
-      const result = await createTransaction(USER_ID, DATA, KEY);
-
-      expect(result.statusCode).toBe(201);
-      expect(result.replayed).toBe(false);
-      expect(result.transaction.categoryId).toBeNull();
-      expect(result.transaction.source).toBe('manual');
-      expect(tx.transaction.create).toHaveBeenCalledTimes(1);
-      expect(tx.idempotencyKey.create).toHaveBeenCalledTimes(1);
+      await expect(suggestTransactionCategory(USER_ID, DATA)).resolves.toEqual({
+        suggestion: null,
+      });
       expect(warnSpy).toHaveBeenCalledWith(
-        expect.stringContaining('continuing uncategorised'),
+        expect.stringContaining('returning no suggestion'),
       );
-
-      expect(JSON.stringify(result)).not.toContain(SECRET);
-      expect(warnSpy.mock.calls.flat().join(' ')).not.toContain(SECRET);
     } finally {
       warnSpy.mockRestore();
-      if (originalKey === undefined) delete process.env.GROQ_API_KEY;
-      else process.env.GROQ_API_KEY = originalKey;
     }
   });
 
-  it('leaves the category null when the AI name matches no existing category', async () => {
-    prisma.idempotencyKey.findUnique.mockResolvedValue(null);
+  it('returns no suggestion when the AI category name does not exist', async () => {
     suggestCategory.mockResolvedValue({
       category: 'Made Up Category',
       subcategory: null,
     });
     prisma.category.findFirst.mockResolvedValue(null);
-    const tx = mockTransactionTx();
 
-    await createTransaction(USER_ID, DATA, KEY);
-
-    const { data } = tx.transaction.create.mock.calls[0][0];
-    expect(data.categoryId).toBeNull();
-    expect(data.source).toBe('manual');
+    await expect(suggestTransactionCategory(USER_ID, DATA)).resolves.toEqual({
+      suggestion: null,
+    });
   });
 });

@@ -112,53 +112,80 @@ function budgetAlert(updated, amount) {
   };
 }
 
-async function resolveCategorization(userId, data) {
-  if (data.categoryId) {
-    return { categoryId: data.categoryId, source: data.source ?? 'manual' };
-  }
-
+async function findRuleCategoryId(userId, { description, amount }) {
   const rules = await prisma.financialRule.findMany({
     where: { userId, isActive: true },
     orderBy: { priority: 'asc' },
   });
 
-  const matchedCategoryId = evaluate(
-    { description: data.description, amount: data.amount },
-    rules,
-  );
+  return evaluate({ description, amount }, rules);
+}
 
-  if (matchedCategoryId) {
-    return { categoryId: matchedCategoryId, source: 'rule' };
-  }
+async function findCategoryByName(userId, name) {
+  return prisma.category.findFirst({
+    where: {
+      OR: [{ userId }, { userId: null }],
+      name: { equals: name, mode: 'insensitive' },
+    },
+    select: { id: true, name: true },
+  });
+}
 
-  // No rule matched: ask aiService for a category name, then map it onto an
-  // existing category row. A null suggestion (missing key, timeout, bad JSON)
-  // leaves the transaction uncategorised exactly as before. The catch is
-  // defensive: aiService promises never to throw, but a regression there must
-  // still not turn a valid transaction into a 500.
-  let suggestion = null;
+/**
+ * Suggests a category without writing anything.
+ *
+ * Rules always win, and a rule match returns `{ suggestion: null }` so the UI
+ * does not offer an AI chip the server would ignore. Only when no rule matches
+ * does it call `aiService`; the suggested name is mapped onto an existing
+ * user/system category, and any failure (missing key, timeout, malformed JSON,
+ * unknown name) resolves to null. Creation deliberately never calls this: a
+ * suggestion must be accepted before it becomes the row's category.
+ */
+export async function suggestTransactionCategory(
+  userId,
+  { description, amount, type },
+) {
+  const ruleCategoryId = await findRuleCategoryId(userId, {
+    description,
+    amount,
+  });
+  if (ruleCategoryId) return { suggestion: null };
+
+  let aiSuggestion = null;
   try {
-    suggestion = await suggestCategory(
-      `Description: ${data.description}. Type: ${data.type}. Amount: ${data.amount} paise.`,
+    aiSuggestion = await suggestCategory(
+      `Description: ${description}. Type: ${type}. Amount: ${amount} paise.`,
     );
   } catch {
     console.warn(
-      '[transactionService] category suggestion failed; continuing uncategorised',
+      '[transactionService] category suggestion failed; returning no suggestion',
     );
+    return { suggestion: null };
   }
 
-  if (suggestion) {
-    const category = await prisma.category.findFirst({
-      where: {
-        OR: [{ userId }, { userId: null }],
-        name: { equals: suggestion.category, mode: 'insensitive' },
-      },
-      select: { id: true },
-    });
+  if (!aiSuggestion) return { suggestion: null };
 
-    if (category) {
-      return { categoryId: category.id, source: 'ai' };
-    }
+  const category = await findCategoryByName(userId, aiSuggestion.category);
+  if (!category) return { suggestion: null };
+
+  return {
+    suggestion: {
+      categoryId: category.id,
+      categoryName: category.name,
+      subcategory: aiSuggestion.subcategory ?? null,
+    },
+  };
+}
+
+async function resolveCategorization(userId, data) {
+  if (data.categoryId) {
+    return { categoryId: data.categoryId, source: data.source ?? 'manual' };
+  }
+
+  const matchedCategoryId = await findRuleCategoryId(userId, data);
+
+  if (matchedCategoryId) {
+    return { categoryId: matchedCategoryId, source: 'rule' };
   }
 
   return { categoryId: null, source: data.source ?? 'manual' };

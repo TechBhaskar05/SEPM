@@ -115,7 +115,7 @@ function AiSummaryCallout({ summary }) {
           <p className="text-sm font-semibold text-info-on-subtle">
             Monthly summary
           </p>
-          <span className="text-[11px] font-medium uppercase tracking-wide text-text-tertiary">
+          <span className="text-[11px] font-medium uppercase tracking-wide text-info-on-subtle">
             AI-generated
           </span>
         </div>

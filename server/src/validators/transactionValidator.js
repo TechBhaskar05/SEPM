@@ -37,6 +37,14 @@ export const updateTransactionSchema = z.object({
   type: z.enum(['income', 'expense', 'transfer']).optional(),
 });
 
+// Pre-save AI category suggestion. No category is written; this only returns a
+// candidate for the form to show. Rules are checked first inside the service.
+export const suggestCategorySchema = z.object({
+  amount: paise,
+  description: z.string().trim().min(1, 'Description is required').max(200),
+  type: z.enum(['income', 'expense', 'transfer']),
+});
+
 // Query filters for the list endpoint.
 export const listTransactionsSchema = z.object({
   from: isoDate.optional(),
