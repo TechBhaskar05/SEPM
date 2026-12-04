@@ -101,7 +101,7 @@ Statuses are grounded in the source code and in [`progress.md`](./progress.md). 
 | Subscriptions    | Monthly / annual roll-up                       | Done        | `subscriptionMath.js`; monthly and yearly normalisation                                                           |
 | Subscriptions    | Renewal reminders                              | Done        | `daysUntilRenewal`, 0–7 day warning window                                                                        |
 | Theming          | Light / dark mode                              | Done        | Tailwind v4 tokens, `uiStore.js`, `ThemeToggle.jsx`                                                               |
-| Demo data        | Demo seed script                               | Done        | `server/prisma/seedDemo.js`, `npm run db:seed:demo`                                                               |
+| Demo data        | Demo seed script                               | Done        | `server/prisma/seed.js`, `npm run db:seed --workspace server`                                                     |
 | Rule engine      | Priority rules, first match wins               | Done        | `ruleEngineService.js`, rule CRUD/reorder, `RulesPage.jsx`; unit and HTTP priority tests pass                     |
 | Forecasting      | Next-period spend prediction                   | Done        | `forecastService.js`, `GET /api/reports/forecast`, `ForecastChart`; unit and HTTP tests pass                      |
 | Anomaly flagging | Deterministic threshold check                  | Done        | `anomalyService.js`, nullable `anomaly` in the forecast report, dismissible warning banner                        |
@@ -146,7 +146,7 @@ The same status board used by the team (`progress.md`) tracks 13 increments:
 | Charts               | Recharts 3                                        | Dashboard category donut                                        |
 | Icons                | lucide-react                                      | Icon set used across the UI                                     |
 | Fonts                | `@fontsource-variable/inter`                      | Self-hosted Inter variable font                                 |
-| Backend              | Node.js (>= 20) + Express 5                       | REST API                                                        |
+| Backend              | Node.js (>= 22.22.2) + Express 5                  | REST API                                                        |
 | ORM                  | Prisma 6.19.3                                     | Pinned (see design decisions)                                   |
 | Database             | PostgreSQL                                        | Neon free tier in development; pooled + direct URLs             |
 | Validation           | Zod 4                                             | Request schemas shared through `commonValidator.js`             |
@@ -197,7 +197,7 @@ The repository supports a repeatable demo dataset: see [Demo data](#demo-data) u
 
 ### Prerequisites
 
-- **Node.js >= 20** (declared in the root and server `engines`).
+- **Node.js >= 22.22.2** (declared in all workspace `engines`; the client test dependencies require it).
 - **npm** (bundled with Node).
 - A **PostgreSQL** database. Development used the free **Neon** tier, whose pooled/direct connection split the project's Prisma configuration expects.
 - Optionally, a **Groq API key** for the AI layer. Without it, AI-assisted features fall back to deterministic or null responses and the rest of the app still works.
@@ -229,18 +229,21 @@ cp server/.env.example server/.env
 
 Then fill in `server/.env`:
 
-| Variable                        | Purpose                                                           |
-| ------------------------------- | ----------------------------------------------------------------- |
-| `DATABASE_URL`                  | Pooled PostgreSQL connection used by the app at runtime           |
-| `DIRECT_URL`                    | Direct connection used only by `prisma migrate`                   |
-| `JWT_SECRET`                    | Long random string used to sign JWTs                              |
-| `GROQ_API_KEY`                  | AI provider key; optional, with deterministic/null fallbacks      |
-| `PORT`                          | Local port, defaults to `5001`                                    |
-| `TEST_DATABASE_URL`             | Throwaway database for integration suites; optional for local dev |
-| `RATE_LIMIT_WRITE_MAX`          | Optional write-request limit override; default 100 per 15 min     |
-| `RATE_LIMIT_AUTH_MAX`           | Optional auth-attempt limit override; default 20 per 15 min       |
-| `RATE_LIMIT_AI_MAX`             | Optional per-user AI limit override; default 30 per 15 min        |
-| `PRISMA_TRANSACTION_TIMEOUT_MS` | Optional interactive-transaction timeout; default 20000           |
+| Variable                         | Purpose                                                           |
+| -------------------------------- | ----------------------------------------------------------------- |
+| `DATABASE_URL`                   | Pooled PostgreSQL connection used by the app at runtime           |
+| `DIRECT_URL`                     | Direct connection used only by `prisma migrate`                   |
+| `JWT_SECRET`                     | Long random string used to sign JWTs                              |
+| `GROQ_API_KEY`                   | AI provider key; optional, with deterministic/null fallbacks      |
+| `GROQ_MODEL`                     | Optional Groq model override                                      |
+| `GROQ_TIMEOUT_MS`                | Optional AI request timeout; default 7000 ms                      |
+| `PORT`                           | Local port, defaults to `5001`                                    |
+| `TEST_DATABASE_URL`              | Throwaway database for integration suites; optional for local dev |
+| `RATE_LIMIT_WRITE_MAX`           | Optional write-request limit override; default 100 per 15 min     |
+| `RATE_LIMIT_AUTH_MAX`            | Optional auth-attempt limit override; default 20 per 15 min       |
+| `RATE_LIMIT_AI_MAX`              | Optional per-user AI limit override; default 30 per 15 min        |
+| `PRISMA_TRANSACTION_MAX_WAIT_MS` | Optional wait for a transaction slot; default 10000               |
+| `PRISMA_TRANSACTION_TIMEOUT_MS`  | Optional interactive-transaction timeout; default 20000           |
 
 On Neon, use the **pooled** connection string as `DATABASE_URL` and the **direct** string as `DIRECT_URL`. A Neon dev branch is the cheapest option for `TEST_DATABASE_URL`. The integration suite raises the rate limits and transaction timeout only for tests, so production defaults stay in force.
 
@@ -267,21 +270,21 @@ For ongoing local development, create new migrations with:
 npx prisma migrate dev --name <change-description>
 ```
 
+Return to the repository root before continuing:
+
+```bash
+cd ..
+```
+
 ### 5. Seed the database
 
-System categories are seeded by a script (not a migration):
+`server/prisma/seed.js` seeds the shared system categories and one demo account with transactions, budgets, goals, subscriptions and rule-engine rules:
 
 ```bash
 npm run db:seed --workspace server
 ```
 
-For a realistic demo dataset (one demo user with transactions, budgets, goals and subscriptions), run:
-
-```bash
-npm run db:seed:demo --workspace server
-```
-
-`seedDemo.js` resets the demo user's financial data and seeds relative dates, so it is best re-run on the day of a demo. It does not touch other users.
+The script is idempotent: it reuses existing system categories and replaces only the demo user's financial data. Dates are relative to the day it runs, so re-run it before a demo. It does not touch other users. `npm run db:seed:demo --workspace server` remains as an alias.
 
 ### 6. Run the app
 
@@ -296,7 +299,7 @@ This starts both workspaces:
 - client: `http://localhost:5173`
 - server: `http://localhost:5001`
 
-The health endpoint is `GET http://localhost:5001/api/health` and returns `{ "status": "ok" }`.
+The health endpoint is `GET http://localhost:5001/api/health` and returns `{ "status": "ok" }`. If you change `PORT`, update `VITE_API_BASE_URL` to match and restart the client.
 
 ### 7. Demo credentials
 
@@ -308,6 +311,17 @@ Password: Demo@12345
 ```
 
 These are demo-only credentials generated by the seed script. Do not reuse them anywhere real.
+
+### 8. Production build check
+
+Before deploying, verify both halves locally:
+
+```bash
+npm run build
+npm start
+```
+
+`npm run build` produces the client bundle in `client/dist`. `npm start` runs the built server from `server` and loads `server/.env`. Confirm `GET http://localhost:5001/api/health` returns `{ "status": "ok" }` (adjust the port if `PORT` is overridden). Vite may print a chunk-size warning; that is not a build failure.
 
 ### Available npm scripts
 
@@ -329,17 +343,18 @@ Run workspace scripts from the repository root with `--workspace`.
 | `npm run lint:fix`                        | ESLint with `--fix` for both workspaces        |
 | `npm run format`                          | Prettier write for both workspaces             |
 | `npm run format:check`                    | Prettier check for both workspaces             |
-| `npm run db:seed --workspace server`      | Seed system categories                         |
-| `npm run db:seed:demo --workspace server` | Seed the reset-table demo dataset              |
+| `npm run db:seed --workspace server`      | Seed system categories and the demo dataset    |
+| `npm run db:seed:demo --workspace server` | Alias for `db:seed`                            |
 
 #### Demo data
 
-`server/prisma/seedDemo.js` creates, for the demo user only:
+`server/prisma/seed.js` also creates, for the demo user only:
 
 - 35 transactions across current and previous months, covering multiple categories and payment methods;
 - 6 monthly budgets with matching spend, including approaching and exceeded states;
 - 3 savings goals at different progress levels;
-- 4 subscriptions with different frequencies and renewal windows.
+- 4 subscriptions with different frequencies and renewal windows;
+- 4 priority-ordered rule-engine rules.
 
 Expected seeded totals (used by the mid-semester demo): current-month income `₹1,03,000`, expenses `₹21,498.50`, savings `₹81,501.50`, all-time total balance `₹1,89,151.50`.
 
@@ -380,8 +395,8 @@ SEPM/
 │   ├── prisma/
 │   │   ├── migrations/              # Applied migrations (init)
 │   │   ├── schema.prisma            # Source of truth for the data model
-│   │   ├── seed.js                  # System categories
-│   │   └── seedDemo.js              # Demo dataset
+│   │   ├── seed.js                  # System categories + demo dataset
+│   │   └── seedDemo.js              # Alias for seed.js
 │   ├── src/
 │   │   ├── controllers/             # HTTP shaping only
 │   │   ├── lib/                     # prismaClient, typed errors

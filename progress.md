@@ -56,10 +56,10 @@ Status values: `Not Started`, `In Progress`, `Done`, `Blocked` (note why).
       run without it. The full suite was executed with the value supplied
       inline for that process, against test-prefixed rows only; a dedicated
       Neon branch is still recommended before adding demo data
-- [x] Demo seed script — `server/prisma/seedDemo.js` via
-      `npm run db:seed:demo`. Resets the demo user's financial data and seeds
+- [x] Demo seed script — `server/prisma/seed.js` via
+      `npm run db:seed`. Resets the demo user's financial data and seeds
       categorized current/prior-month transactions, six budgets with matching
-      spend, three goals and four subscriptions
+      spend, three goals, four subscriptions and four rules
 
 ### Auth
 
@@ -471,7 +471,7 @@ lunch order for two, paid online")` returned `Food & Dining` /
 - [ ] Backend deployed to Render
 - [ ] Frontend deployed to Vercel
 - [ ] Database provisioned on Neon/Supabase
-- [x] Seed script for demo data (`npm run db:seed:demo`)
+- [x] Seed script for demo data (`npm run db:seed`)
 - [ ] Demo video recorded
 
 ## Known deviations from the original plan
