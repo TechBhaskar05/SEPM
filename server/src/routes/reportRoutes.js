@@ -9,5 +9,6 @@ const router = Router();
 router.use(authMiddleware);
 
 router.get('/forecast', reportController.getForecast);
+router.get('/', reportController.getReports);
 
 export default router;

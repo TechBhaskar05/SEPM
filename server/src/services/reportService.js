@@ -3,10 +3,33 @@ import { NotFoundError } from '../lib/errors.js';
 import { explainAnomaly } from './aiService.js';
 import { detectAnomaly } from './anomalyService.js';
 import { periodForDate } from './budgetMath.js';
+import { currentPeriod, periodRange } from './dashboardMath.js';
+import {
+  buildBudgetUtilization,
+  buildCategorySpending,
+  buildIncomeVsExpenditure,
+  buildMonthlyIncomeExpense,
+  buildSavingsRate,
+  buildYearlyComparison,
+  previousPeriod,
+  yearRange,
+} from './reportMath.js';
 import {
   FORECAST_WINDOW_MONTHS,
   forecastNextPeriod,
 } from './forecastService.js';
+
+export {
+  buildBudgetUtilization,
+  buildCategorySpending,
+  buildIncomeVsExpenditure,
+  buildMonthlyIncomeExpense,
+  buildSavingsRate,
+  buildYearlyComparison,
+  calculateSavingsRate,
+  previousPeriod,
+  yearRange,
+} from './reportMath.js';
 
 /**
  * Category spend forecast report.
@@ -157,5 +180,136 @@ export async function getCategoryForecast(
       historicalAverage,
       explanation,
     },
+  };
+}
+
+/**
+ * The Reports page's aggregate payload.
+ *
+ * One request serves every report type because they all share the same period
+ * selection: separate endpoints would either re-query the same month or force
+ * the client to stitch a timestamp from six responses. The reads are issued in
+ * parallel; previous-period queries are skipped entirely when comparison is
+ * off.
+ *
+ * Definitions:
+ *   - Monthly income/expense and income-versus-expenditure are the same current
+ *     totals, with the previous period included when comparing.
+ *   - Category spending is expense-only and resolves names from the user's and
+ *     system categories.
+ *   - Savings rate is `(income - expenses) / income`, or `null` with no income.
+ *   - Budget utilization reuses the stored `spent` totals maintained by the
+ *     transaction service.
+ *   - Yearly comparison is the whole calendar year containing `period`.
+ *
+ * @param {string} userId
+ * @param {object} [options]
+ * @param {string} [options.period]  "YYYY-MM"; defaults to the current UTC month.
+ * @param {boolean} [options.compare] Include the previous period.
+ * @returns {Promise<object>}
+ */
+export async function getReports(
+  userId,
+  { period = currentPeriod(), compare = true } = {},
+) {
+  const { start, end } = periodRange(period);
+  const comparisonPeriod = previousPeriod(period);
+  const comparisonRange = periodRange(comparisonPeriod);
+  const { year, start: yearStart, end: yearEnd } = yearRange(period);
+
+  const currentWhere = { userId, date: { gte: start, lt: end } };
+  const comparisonWhere = {
+    userId,
+    date: { gte: comparisonRange.start, lt: comparisonRange.end },
+  };
+
+  const [
+    currentTotals,
+    currentCategoryRows,
+    yearlyRows,
+    budgets,
+    categories,
+    previousTotals,
+    previousCategoryRows,
+    previousBudgets,
+  ] = await Promise.all([
+    prisma.transaction.groupBy({
+      by: ['type'],
+      where: currentWhere,
+      _sum: { amount: true },
+    }),
+    prisma.transaction.groupBy({
+      by: ['categoryId'],
+      where: { ...currentWhere, type: 'expense' },
+      _sum: { amount: true },
+      orderBy: { _sum: { amount: 'desc' } },
+    }),
+    prisma.transaction.groupBy({
+      by: ['date', 'type'],
+      where: { userId, date: { gte: yearStart, lt: yearEnd } },
+      _sum: { amount: true },
+    }),
+    prisma.budget.findMany({
+      where: { userId, period },
+      include: { category: { select: { id: true, name: true } } },
+      orderBy: { limitAmount: 'desc' },
+    }),
+    prisma.category.findMany({
+      where: { OR: [{ userId }, { userId: null }] },
+      select: { id: true, name: true },
+    }),
+    compare
+      ? prisma.transaction.groupBy({
+          by: ['type'],
+          where: comparisonWhere,
+          _sum: { amount: true },
+        })
+      : Promise.resolve(null),
+    compare
+      ? prisma.transaction.groupBy({
+          by: ['categoryId'],
+          where: { ...comparisonWhere, type: 'expense' },
+          _sum: { amount: true },
+          orderBy: { _sum: { amount: 'desc' } },
+        })
+      : Promise.resolve(null),
+    compare
+      ? prisma.budget.findMany({
+          where: { userId, period: comparisonPeriod },
+          include: { category: { select: { id: true, name: true } } },
+          orderBy: { limitAmount: 'desc' },
+        })
+      : Promise.resolve(null),
+  ]);
+
+  const current = buildMonthlyIncomeExpense(currentTotals, period);
+  const previous = previousTotals
+    ? buildMonthlyIncomeExpense(previousTotals, comparisonPeriod)
+    : null;
+
+  return {
+    period,
+    comparisonPeriod: compare ? comparisonPeriod : null,
+    compare,
+    // `current` is the monthly income/expense report; comparing it with
+    // `previous` is the income-versus-expenditure view.
+    incomeExpense: buildIncomeVsExpenditure(current, previous),
+    categorySpending: buildCategorySpending({
+      period,
+      rows: currentCategoryRows,
+      categories,
+      totalExpenses: current.expenses,
+      previousPeriod: comparisonPeriod,
+      previousRows: previousCategoryRows,
+      previousTotalExpenses: previous?.expenses ?? 0,
+    }),
+    savingsRate: buildSavingsRate(current, previous),
+    budgetUtilization: buildBudgetUtilization({
+      period,
+      budgets,
+      previousPeriod: comparisonPeriod,
+      previousBudgets,
+    }),
+    yearlyComparison: buildYearlyComparison(yearlyRows, year),
   };
 }

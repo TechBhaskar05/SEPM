@@ -10,9 +10,15 @@ import {
   YAxis,
 } from 'recharts';
 
+import TooltipCard from './TooltipCard.jsx';
 import { categoryColor } from '../../utils/categoryColors.js';
 import { buildForecastSeries, softenColor } from '../../utils/forecastChart.js';
 import { formatMoney, formatPeriod } from '../../utils/formatters.js';
+import {
+  REPORT_AXIS_TICK,
+  REPORT_CURSOR,
+  REPORT_GRID_PROPS,
+} from '../../utils/reportCharts.js';
 
 /**
  * Monthly category spend, with the next period as a clearly provisional bar.
@@ -32,16 +38,15 @@ function ChartTooltip({ active, payload, categoryName }) {
   const item = payload[0].payload;
 
   return (
-    <div className="rounded-control border border-border bg-surface px-3 py-2 text-xs shadow-card-raised">
-      <p className="font-semibold text-text">
-        {item.isProjected
-          ? `${PROJECTED_LABEL} · ${categoryName}`
-          : categoryName}
-      </p>
-      <p className="mt-0.5 tabular-nums text-text-secondary">
+    <TooltipCard
+      title={
+        item.isProjected ? `${PROJECTED_LABEL} · ${categoryName}` : categoryName
+      }
+    >
+      <p>
         {formatPeriod(item.period)} · {formatMoney(item.amount)}
       </p>
-    </div>
+    </TooltipCard>
   );
 }
 
@@ -86,27 +91,23 @@ export default function ForecastChart({
             data={data}
             margin={{ top: 28, right: 40, left: 0, bottom: 0 }}
           >
-            <CartesianGrid
-              vertical={false}
-              stroke="var(--c-border)"
-              strokeDasharray="3 3"
-            />
+            <CartesianGrid vertical={false} {...REPORT_GRID_PROPS} />
             <XAxis
               dataKey="label"
               tickLine={false}
               axisLine={false}
               interval={0}
-              tick={{ fontSize: 11, fill: 'var(--c-text-tertiary)' }}
+              tick={REPORT_AXIS_TICK}
             />
             <YAxis
               width={68}
               tickLine={false}
               axisLine={false}
-              tick={{ fontSize: 11, fill: 'var(--c-text-tertiary)' }}
+              tick={REPORT_AXIS_TICK}
               tickFormatter={formatMoney}
             />
             <Tooltip
-              cursor={{ fill: 'var(--c-bg-subtle)' }}
+              cursor={REPORT_CURSOR}
               content={<ChartTooltip categoryName={categoryName} />}
             />
             <Bar

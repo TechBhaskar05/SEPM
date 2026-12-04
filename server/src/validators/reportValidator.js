@@ -1,6 +1,21 @@
 import { z } from 'zod';
 
-import { uuid } from './commonValidator.js';
+import { uuid, yearMonth } from './commonValidator.js';
+
+/**
+ * Query schema for `GET /api/reports`.
+ *
+ * `compare` arrives as a query-string, so it is parsed from the only two
+ * spellings the client sends rather than `z.coerce.boolean()`, which treats the
+ * non-empty string "false" as true.
+ */
+export const reportQuerySchema = z.object({
+  period: yearMonth.optional(),
+  compare: z
+    .enum(['true', 'false'])
+    .transform((value) => value === 'true')
+    .optional(),
+});
 
 /**
  * Query schema for `GET /api/reports/forecast`.
@@ -11,6 +26,7 @@ import { uuid } from './commonValidator.js';
  */
 export const forecastQuerySchema = z.object({
   categoryId: uuid,
+  period: yearMonth.optional(),
   months: z.coerce
     .number()
     .int('Months must be a whole number')
