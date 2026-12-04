@@ -88,6 +88,25 @@ describe('generateMonthlySummary', () => {
     ).resolves.toBe('You saved ₹2,000 this month.');
   });
 
+  it('formats paise as INR before sending the report to the model', async () => {
+    chatCompletion.mockResolvedValue('Summary');
+
+    await generateMonthlySummary({
+      totalBalance: 18915150,
+      totalIncome: 10300000,
+      totalExpenses: 2149850,
+      savings: 8150150,
+      categoryBreakdown: [{ categoryName: 'Food & Dining', amount: 680000 }],
+    });
+
+    const prompt = chatCompletion.mock.calls[0][0].messages[1].content;
+
+    expect(prompt).toContain('"totalIncome":"₹1,03,000.00"');
+    expect(prompt).toContain('"totalExpenses":"₹21,498.50"');
+    expect(prompt).toContain('"amount":"₹6,800.00"');
+    expect(prompt).not.toContain('10300000');
+  });
+
   it('returns null and warns on any failure', async () => {
     chatCompletion.mockRejectedValue(new Error('network down'));
 
@@ -111,7 +130,7 @@ describe('explainAnomaly', () => {
         messages: expect.arrayContaining([
           expect.objectContaining({
             role: 'user',
-            content: expect.stringContaining('Current spend: 30000 paise'),
+            content: expect.stringContaining('Current spend: ₹300.00'),
           }),
         ]),
       }),

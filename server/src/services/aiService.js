@@ -33,6 +33,45 @@ const categorySuggestionSchema = z
   })
   .strict();
 
+const inrFormatter = new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+const MONEY_FIELDS = [
+  'totalBalance',
+  'totalIncome',
+  'totalExpenses',
+  'savings',
+];
+
+function formatInr(paise) {
+  const value = Number(paise);
+  return Number.isFinite(value) ? inrFormatter.format(value / 100) : '₹0.00';
+}
+
+function formatReportMoney(reportNumbers) {
+  if (!reportNumbers || typeof reportNumbers !== 'object') return reportNumbers;
+
+  const formatted = { ...reportNumbers };
+
+  for (const field of MONEY_FIELDS) {
+    if (field in formatted) formatted[field] = formatInr(formatted[field]);
+  }
+
+  if (Array.isArray(formatted.categoryBreakdown)) {
+    formatted.categoryBreakdown = formatted.categoryBreakdown.map((row) =>
+      row && typeof row === 'object' && 'amount' in row
+        ? { ...row, amount: formatInr(row.amount) }
+        : row,
+    );
+  }
+
+  return formatted;
+}
+
 function warn(operation, error) {
   const message = error instanceof Error ? error.message : String(error);
   console.warn(`[aiService] ${operation} failed: ${message}`);
@@ -104,11 +143,13 @@ export async function generateMonthlySummary(reportNumbers) {
           content:
             'Write a concise 1-2 sentence monthly finance summary. ' +
             'Use only the numbers supplied; never invent or recalculate figures. ' +
+            'Monetary values are already formatted INR strings; use them exactly as supplied, ' +
+            'without converting, stripping symbols or restating them as paise. ' +
             'Do not give advice or use markdown. Return plain text only.',
         },
         {
           role: 'user',
-          content: `Monthly report: ${JSON.stringify(reportNumbers)}`,
+          content: `Monthly report: ${JSON.stringify(formatReportMoney(reportNumbers))}`,
         },
       ],
       temperature: 0.2,
@@ -124,7 +165,7 @@ export async function generateMonthlySummary(reportNumbers) {
 
 /**
  * Explains a deterministic anomaly flag in one sentence. Amounts are integer
- * paise, matching the rest of the server.
+ * paise at the API boundary; the prompt receives preformatted INR strings.
  *
  * @param {string} categoryName
  * @param {number} currentAmount
@@ -144,13 +185,14 @@ export async function explainAnomaly(
           content:
             'Explain in one short sentence why this category spend is unusual. ' +
             'Use only the supplied numbers; do not calculate, advise or use markdown. ' +
-            'Return plain text only.',
+            'Monetary values are already formatted INR strings; use them exactly as supplied ' +
+            'and never restate them as paise. Return plain text only.',
         },
         {
           role: 'user',
           content:
-            `Category: ${categoryName}. Current spend: ${currentAmount} paise. ` +
-            `Historical average: ${historicalAverage} paise.`,
+            `Category: ${categoryName}. Current spend: ${formatInr(currentAmount)}. ` +
+            `Historical average: ${formatInr(historicalAverage)}.`,
         },
       ],
       temperature: 0.2,
