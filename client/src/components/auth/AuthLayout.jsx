@@ -1,4 +1,4 @@
-import { TrendingUp } from 'lucide-react';
+import BrandMark from '../common/BrandMark.jsx';
 
 /**
  * Shared stage for the two unauthenticated pages: a full-height, centered
@@ -35,7 +35,7 @@ export default function AuthLayout({ heading, subheading, children }) {
         {/* Wordmark, above the card per the auth layout spec. */}
         <div className="flex flex-col items-center gap-2.5 text-center">
           <span className="flex size-11 items-center justify-center rounded-control bg-primary text-primary-contrast shadow-card">
-            <TrendingUp className="size-6" aria-hidden="true" />
+            <BrandMark className="size-6" />
           </span>
           <p className="text-xl font-bold tracking-tight text-text">
             Fin<span className="text-primary">Track</span>

@@ -1,5 +1,7 @@
-import { Menu, TrendingUp } from 'lucide-react';
+import { Menu } from 'lucide-react';
 import { Link } from 'react-router-dom';
+
+import BrandMark from '../common/BrandMark.jsx';
 
 /**
  * Slim bar above the page content: page title on the left, the page's primary
@@ -43,7 +45,7 @@ export default function TopBar({ title, action, onOpenDrawer }) {
           aria-label="FinTrack home"
         >
           <span className="flex size-8 items-center justify-center rounded-control bg-primary text-primary-contrast">
-            <TrendingUp className="size-4" aria-hidden="true" />
+            <BrandMark className="size-4" />
           </span>
         </Link>
 

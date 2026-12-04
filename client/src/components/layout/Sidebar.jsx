@@ -1,13 +1,8 @@
-import {
-  LogOut,
-  PanelLeftClose,
-  PanelLeftOpen,
-  TrendingUp,
-  X,
-} from 'lucide-react';
+import { LogOut, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 
 import { getInitials, useAuthStore } from '../../store/authStore.js';
+import BrandMark from '../common/BrandMark.jsx';
 import ThemeToggle from '../ThemeToggle.jsx';
 import { NAV_ITEMS } from './navigation.js';
 
@@ -15,7 +10,7 @@ function Brand({ collapsed, onClose }) {
   return (
     <div className="flex h-16 shrink-0 items-center gap-2.5 border-b border-border px-4">
       <span className="flex size-9 shrink-0 items-center justify-center rounded-control bg-primary text-primary-contrast">
-        <TrendingUp className="size-5" aria-hidden="true" />
+        <BrandMark className="size-5" />
       </span>
       {!collapsed && (
         <span className="truncate text-lg font-semibold tracking-tight text-text">
