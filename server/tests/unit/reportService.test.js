@@ -7,7 +7,12 @@ vi.mock('../../src/lib/prismaClient.js', () => ({
   },
 }));
 
+vi.mock('../../src/services/aiService.js', () => ({
+  explainAnomaly: vi.fn(),
+}));
+
 const prisma = (await import('../../src/lib/prismaClient.js')).default;
+const { explainAnomaly } = await import('../../src/services/aiService.js');
 const { getCategoryForecast, nextPeriod, trailingPeriods } =
   await import('../../src/services/reportService.js');
 
@@ -18,8 +23,10 @@ const CATEGORY = { id: CATEGORY_ID, name: 'Food & Dining' };
 beforeEach(() => {
   prisma.category.findFirst.mockReset();
   prisma.transaction.groupBy.mockReset();
+  explainAnomaly.mockReset();
   prisma.category.findFirst.mockResolvedValue(CATEGORY);
   prisma.transaction.groupBy.mockResolvedValue([]);
+  explainAnomaly.mockResolvedValue(null);
 });
 
 describe('period helpers — pure', () => {
@@ -68,7 +75,57 @@ describe('getCategoryForecast', () => {
         method: 'moving_average',
         window: 3,
       },
+      anomaly: {
+        detected: false,
+        currentSpend: 30000,
+        historicalAverage: 17500,
+        explanation: null,
+      },
     });
+    expect(explainAnomaly).not.toHaveBeenCalled();
+  });
+
+  it('flags a spend above twice the prior average and attaches an explanation', async () => {
+    prisma.transaction.groupBy.mockResolvedValue([
+      { date: new Date('2026-08-15T00:00:00.000Z'), _sum: { amount: 10000 } },
+      { date: new Date('2026-09-10T00:00:00.000Z'), _sum: { amount: 10000 } },
+      { date: new Date('2026-10-01T00:00:00.000Z'), _sum: { amount: 60000 } },
+    ]);
+    explainAnomaly.mockResolvedValue('Food spending was six times usual.');
+
+    const report = await getCategoryForecast(USER_ID, {
+      categoryId: CATEGORY_ID,
+      months: 3,
+      period: '2026-10',
+    });
+
+    expect(report.anomaly).toEqual({
+      detected: true,
+      currentSpend: 60000,
+      historicalAverage: 10000,
+      explanation: 'Food spending was six times usual.',
+    });
+    expect(explainAnomaly).toHaveBeenCalledWith('Food & Dining', 60000, 10000);
+  });
+
+  it('does not flag an anomaly without at least one prior month', async () => {
+    prisma.transaction.groupBy.mockResolvedValue([
+      { date: new Date('2026-10-01T00:00:00.000Z'), _sum: { amount: 60000 } },
+    ]);
+
+    const report = await getCategoryForecast(USER_ID, {
+      categoryId: CATEGORY_ID,
+      months: 1,
+      period: '2026-10',
+    });
+
+    expect(report.anomaly).toEqual({
+      detected: false,
+      currentSpend: 60000,
+      historicalAverage: null,
+      explanation: null,
+    });
+    expect(explainAnomaly).not.toHaveBeenCalled();
   });
 
   it('keeps months with no spend in the history as zero', async () => {

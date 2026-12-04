@@ -20,7 +20,13 @@ vi.mock('../../src/lib/prismaClient.js', () => ({
   },
 }));
 
+vi.mock('../../src/services/aiService.js', () => ({
+  generateMonthlySummary: vi.fn(),
+}));
+
 const prisma = (await import('../../src/lib/prismaClient.js')).default;
+const { generateMonthlySummary } =
+  await import('../../src/services/aiService.js');
 const { currentPeriod, periodRange, sumType, toCategoryBreakdown } =
   await import('../../src/services/dashboardMath.js');
 const { getDashboard, RECENT_TRANSACTION_LIMIT } =
@@ -59,6 +65,7 @@ beforeEach(() => {
   mockGroupedData();
   prisma.transaction.findMany.mockResolvedValue([]);
   prisma.category.findMany.mockResolvedValue([]);
+  generateMonthlySummary.mockResolvedValue(null);
 });
 
 afterEach(() => {
@@ -208,6 +215,44 @@ describe('getDashboard', () => {
     expect(dashboard.categoryBreakdown).toEqual([]);
     expect(dashboard.recentTransactions).toEqual([]);
     expect(dashboard.aiSummary).toBeNull();
+    expect(generateMonthlySummary).not.toHaveBeenCalled();
+  });
+
+  it('adds the AI monthly summary as a nullable field', async () => {
+    mockGroupedData({
+      periodTotals: [
+        { type: 'income', _sum: { amount: 900000 } },
+        { type: 'expense', _sum: { amount: 350000 } },
+      ],
+      categoryRows: [{ categoryId: FOOD_ID, _sum: { amount: 350000 } }],
+    });
+    prisma.category.findMany.mockResolvedValue([
+      { id: FOOD_ID, name: 'Food & Dining' },
+    ]);
+    generateMonthlySummary.mockResolvedValue(
+      'You saved ₹5,500 after spending ₹3,500 on food.',
+    );
+
+    const dashboard = await getDashboard(USER_ID);
+
+    expect(dashboard.aiSummary).toBe(
+      'You saved ₹5,500 after spending ₹3,500 on food.',
+    );
+    expect(generateMonthlySummary).toHaveBeenCalledWith({
+      period: '2026-10',
+      totalBalance: 0,
+      totalIncome: 900000,
+      totalExpenses: 350000,
+      savings: 550000,
+      categoryBreakdown: [
+        {
+          categoryId: FOOD_ID,
+          categoryName: 'Food & Dining',
+          amount: 350000,
+          percentage: 100,
+        },
+      ],
+    });
   });
 
   it('resolves category names and keeps the aggregate order', async () => {

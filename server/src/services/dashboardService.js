@@ -1,4 +1,5 @@
 import prisma from '../lib/prismaClient.js';
+import { generateMonthlySummary } from './aiService.js';
 import {
   currentPeriod,
   periodRange,
@@ -92,26 +93,41 @@ export async function getDashboard(userId, { period = currentPeriod() } = {}) {
 
   const totalIncome = sumType(periodTotals, 'income');
   const totalExpenses = sumType(periodTotals, 'expense');
+  const totalBalance =
+    sumType(lifetimeTotals, 'income') - sumType(lifetimeTotals, 'expense');
+  const categoryBreakdown = toCategoryBreakdown(
+    categoryRows,
+    categories,
+    totalExpenses,
+  );
+
+  // Additive and nullable: null means "no narrative", not "request failed".
+  // An empty ledger is not worth an AI round trip, and any failure inside
+  // aiService already resolves to null without changing this response.
+  const aiSummary =
+    totalIncome === 0 && totalExpenses === 0
+      ? null
+      : await generateMonthlySummary({
+          period,
+          totalBalance,
+          totalIncome,
+          totalExpenses,
+          savings: totalIncome - totalExpenses,
+          categoryBreakdown,
+        });
 
   return {
     period,
     summary: {
       period,
-      totalBalance:
-        sumType(lifetimeTotals, 'income') - sumType(lifetimeTotals, 'expense'),
+      totalBalance,
       totalIncome,
       totalExpenses,
       savings: totalIncome - totalExpenses,
     },
-    categoryBreakdown: toCategoryBreakdown(
-      categoryRows,
-      categories,
-      totalExpenses,
-    ),
+    categoryBreakdown,
     recentTransactions: recentTransactions.map(toRecentTransaction),
-    // Phase 11 owns the AI narrative. The field is present so the client can
-    // opt in without a shape change, and null means "no callout", not "load
-    // failed" - the UI renders nothing when it is null.
-    aiSummary: null,
+    // Null when the AI layer is unavailable; the UI simply omits the callout.
+    aiSummary,
   };
 }

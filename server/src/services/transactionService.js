@@ -7,6 +7,7 @@ import {
   evaluateThresholds,
   periodForDate,
 } from './budgetService.js';
+import { suggestCategory } from './aiService.js';
 import { evaluate } from './ruleEngineService.js';
 
 /**
@@ -128,6 +129,36 @@ async function resolveCategorization(userId, data) {
 
   if (matchedCategoryId) {
     return { categoryId: matchedCategoryId, source: 'rule' };
+  }
+
+  // No rule matched: ask aiService for a category name, then map it onto an
+  // existing category row. A null suggestion (missing key, timeout, bad JSON)
+  // leaves the transaction uncategorised exactly as before. The catch is
+  // defensive: aiService promises never to throw, but a regression there must
+  // still not turn a valid transaction into a 500.
+  let suggestion = null;
+  try {
+    suggestion = await suggestCategory(
+      `Description: ${data.description}. Type: ${data.type}. Amount: ${data.amount} paise.`,
+    );
+  } catch {
+    console.warn(
+      '[transactionService] category suggestion failed; continuing uncategorised',
+    );
+  }
+
+  if (suggestion) {
+    const category = await prisma.category.findFirst({
+      where: {
+        OR: [{ userId }, { userId: null }],
+        name: { equals: suggestion.category, mode: 'insensitive' },
+      },
+      select: { id: true },
+    });
+
+    if (category) {
+      return { categoryId: category.id, source: 'ai' };
+    }
   }
 
   return { categoryId: null, source: data.source ?? 'manual' };

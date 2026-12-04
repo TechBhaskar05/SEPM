@@ -1,5 +1,7 @@
 import prisma from '../lib/prismaClient.js';
 import { NotFoundError } from '../lib/errors.js';
+import { explainAnomaly } from './aiService.js';
+import { detectAnomaly } from './anomalyService.js';
 import { periodForDate } from './budgetMath.js';
 import {
   FORECAST_WINDOW_MONTHS,
@@ -120,6 +122,23 @@ export async function getCategoryForecast(
     amount: totals.get(entry),
   }));
 
+  const currentSpend =
+    history.length > 0 ? history[history.length - 1].amount : 0;
+  const priorHistory = history.slice(0, -1);
+  const historicalAverage =
+    priorHistory.length === 0
+      ? null
+      : Math.round(
+          priorHistory.reduce((sum, entry) => sum + entry.amount, 0) /
+            priorHistory.length,
+        );
+  const detected =
+    historicalAverage !== null &&
+    detectAnomaly(currentSpend, historicalAverage);
+  const explanation = detected
+    ? await explainAnomaly(category.name, currentSpend, historicalAverage)
+    : null;
+
   return {
     category,
     period: endPeriod,
@@ -129,6 +148,14 @@ export async function getCategoryForecast(
       amount: forecastNextPeriod(history),
       method: 'moving_average',
       window: FORECAST_WINDOW_MONTHS,
+    },
+    // Additive and nullable. A missing baseline is not an anomaly, and an AI
+    // failure leaves `explanation` null without failing the report.
+    anomaly: {
+      detected,
+      currentSpend,
+      historicalAverage,
+      explanation,
     },
   };
 }

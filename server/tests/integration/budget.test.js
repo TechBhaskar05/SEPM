@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 
 /**
@@ -18,6 +18,12 @@ if (!process.env.TEST_DATABASE_URL) {
 }
 
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
+
+vi.mock('../../src/services/aiService.js', () => ({
+  suggestCategory: vi.fn().mockResolvedValue(null),
+  generateMonthlySummary: vi.fn().mockResolvedValue(null),
+  explainAnomaly: vi.fn().mockResolvedValue(null),
+}));
 
 const { default: app } = await import('../../src/app.js');
 const { default: prisma } = await import('../../src/lib/prismaClient.js');

@@ -24,8 +24,15 @@ vi.mock('../../src/lib/prismaClient.js', () => ({
     financialRule: {
       findMany: vi.fn(),
     },
+    category: {
+      findFirst: vi.fn(),
+    },
     $transaction: vi.fn(),
   },
+}));
+
+vi.mock('../../src/services/aiService.js', () => ({
+  suggestCategory: vi.fn(),
 }));
 
 vi.mock('../../src/generated/prisma/index.js', () => ({
@@ -41,6 +48,7 @@ vi.mock('../../src/generated/prisma/index.js', () => ({
 
 const prisma = (await import('../../src/lib/prismaClient.js')).default;
 const { Prisma } = await import('../../src/generated/prisma/index.js');
+const { suggestCategory } = await import('../../src/services/aiService.js');
 const { createTransaction } =
   await import('../../src/services/transactionService.js');
 
@@ -87,6 +95,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   prisma.idempotencyKey.delete.mockResolvedValue({});
   prisma.financialRule.findMany.mockResolvedValue([]);
+  prisma.category.findFirst.mockResolvedValue(null);
+  suggestCategory.mockResolvedValue(null);
 });
 
 describe('createTransaction — idempotency', () => {
@@ -301,6 +311,7 @@ describe('createTransaction — rule engine categorization', () => {
       where: { userId: USER_ID, isActive: true },
       orderBy: { priority: 'asc' },
     });
+    expect(suggestCategory).not.toHaveBeenCalled();
     const { data } = tx.transaction.create.mock.calls[0][0];
     expect(data.categoryId).toBe(CATEGORY_ID);
     expect(data.source).toBe('rule');
@@ -312,6 +323,7 @@ describe('createTransaction — rule engine categorization', () => {
 
     await createTransaction(USER_ID, DATA, KEY);
 
+    expect(suggestCategory).toHaveBeenCalledTimes(1);
     const { data } = tx.transaction.create.mock.calls[0][0];
     expect(data.categoryId).toBeNull();
     expect(data.source).toBe('manual');
@@ -328,8 +340,97 @@ describe('createTransaction — rule engine categorization', () => {
     );
 
     expect(prisma.financialRule.findMany).not.toHaveBeenCalled();
+    expect(suggestCategory).not.toHaveBeenCalled();
     const { data } = tx.transaction.create.mock.calls[0][0];
     expect(data.categoryId).toBe(CATEGORY_ID);
+    expect(data.source).toBe('manual');
+  });
+});
+
+describe('createTransaction — AI categorization fallback', () => {
+  const CATEGORY_ID = '33333333-3333-3333-3333-333333333333';
+
+  it('maps an AI category name to an existing category and marks source ai', async () => {
+    prisma.idempotencyKey.findUnique.mockResolvedValue(null);
+    suggestCategory.mockResolvedValue({
+      category: 'Food & Dining',
+      subcategory: 'Restaurant',
+    });
+    prisma.category.findFirst.mockResolvedValue({ id: CATEGORY_ID });
+    const tx = mockTransactionTx({
+      budget: { findUnique: vi.fn().mockResolvedValue(null), update: vi.fn() },
+      transaction: {
+        create: vi.fn().mockResolvedValue({
+          ...CREATED_ROW,
+          categoryId: CATEGORY_ID,
+          source: 'ai',
+          category: { id: CATEGORY_ID, name: 'Food & Dining' },
+        }),
+      },
+    });
+
+    await createTransaction(USER_ID, DATA, KEY);
+
+    expect(suggestCategory).toHaveBeenCalledWith(
+      expect.stringContaining('Zoya Textiles'),
+    );
+    expect(prisma.category.findFirst).toHaveBeenCalledWith({
+      where: {
+        OR: [{ userId: USER_ID }, { userId: null }],
+        name: { equals: 'Food & Dining', mode: 'insensitive' },
+      },
+      select: { id: true },
+    });
+    const { data } = tx.transaction.create.mock.calls[0][0];
+    expect(data.categoryId).toBe(CATEGORY_ID);
+    expect(data.source).toBe('ai');
+  });
+
+  it('still returns 201 when suggestCategory rejects', async () => {
+    const SECRET = 'contract-secret-groq-key';
+    const originalKey = process.env.GROQ_API_KEY;
+    process.env.GROQ_API_KEY = SECRET;
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    try {
+      prisma.idempotencyKey.findUnique.mockResolvedValue(null);
+      suggestCategory.mockRejectedValue(new Error('Groq request timed out'));
+      const tx = mockTransactionTx();
+
+      const result = await createTransaction(USER_ID, DATA, KEY);
+
+      expect(result.statusCode).toBe(201);
+      expect(result.replayed).toBe(false);
+      expect(result.transaction.categoryId).toBeNull();
+      expect(result.transaction.source).toBe('manual');
+      expect(tx.transaction.create).toHaveBeenCalledTimes(1);
+      expect(tx.idempotencyKey.create).toHaveBeenCalledTimes(1);
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining('continuing uncategorised'),
+      );
+
+      expect(JSON.stringify(result)).not.toContain(SECRET);
+      expect(warnSpy.mock.calls.flat().join(' ')).not.toContain(SECRET);
+    } finally {
+      warnSpy.mockRestore();
+      if (originalKey === undefined) delete process.env.GROQ_API_KEY;
+      else process.env.GROQ_API_KEY = originalKey;
+    }
+  });
+
+  it('leaves the category null when the AI name matches no existing category', async () => {
+    prisma.idempotencyKey.findUnique.mockResolvedValue(null);
+    suggestCategory.mockResolvedValue({
+      category: 'Made Up Category',
+      subcategory: null,
+    });
+    prisma.category.findFirst.mockResolvedValue(null);
+    const tx = mockTransactionTx();
+
+    await createTransaction(USER_ID, DATA, KEY);
+
+    const { data } = tx.transaction.create.mock.calls[0][0];
+    expect(data.categoryId).toBeNull();
     expect(data.source).toBe('manual');
   });
 });
